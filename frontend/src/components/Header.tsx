@@ -72,8 +72,7 @@ export function Header() {
         <CampanaAlertas />
         <Button variant="secondary" size="sm" onClick={salir} disabled={cerrando}>
           <LogOutIcon data-icon="inline-start" />
-          <span className="hidden sm:inline">Cerrar sesión</span>
-          <span className="sr-only sm:hidden">Cerrar sesión</span>
+          <span className="sr-only sm:not-sr-only">Cerrar sesión</span>
         </Button>
       </div>
     </header>

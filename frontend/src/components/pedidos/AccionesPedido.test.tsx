@@ -11,7 +11,7 @@ import {
   PEDIDO_ID,
   pedidoDetalle,
 } from '@/test/pedidosFicticios';
-import { abrirConSesion } from '@/test/renderizarApp';
+import { abrirConSesion, abrirHistorial } from '@/test/renderizarApp';
 import { servidor } from '@/test/servidor';
 
 // Acciones A1–A4 (paso 2.5): solo las de accionesDisponibles; observación obligatoria al rechazar y devolver;
@@ -88,6 +88,8 @@ describe('Acciones de la etapa actual', () => {
       { accion: 'ENVIAR', etapaEsperada: 1, adjuntoIds: ['0193f0a0-0000-7000-b000-000000000001'] },
     ]);
     expect(await etapaActual('A2')).toHaveAttribute('aria-current', 'step');
+    // El historial se pide al abrir su panel (ADR-0029): después de la acción se vuelve a leer del servidor.
+    await abrirHistorial();
     await waitFor(() => expect(api.cuenta('GET', '/historial')).toBeGreaterThan(historialAntes));
   });
 

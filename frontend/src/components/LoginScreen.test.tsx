@@ -13,13 +13,13 @@ describe('Pantalla de inicio de sesión', () => {
     const app = renderizarApp('/login');
     await escribirCredenciales(app, ana.correo, CLAVE);
     expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión con el servidor.');
-    expect(screen.getByLabelText('Correo, usuario o teléfono')).toHaveValue(ana.correo);
+    expect(screen.getByLabelText('Correo')).toHaveValue(ana.correo);
     expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
     expect(llamadas).toBe(1);
     expect(app.router.state.location.pathname).toBe('/login');
   });
   async function escribirCredenciales(app: ReturnType<typeof renderizarApp>, identificador: string, clave: string) {
-    await app.usuario.type(await screen.findByLabelText('Correo, usuario o teléfono'), identificador);
+    await app.usuario.type(await screen.findByLabelText('Correo'), identificador);
     await app.usuario.type(screen.getByLabelText('Contraseña'), clave);
     await app.usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
   }
@@ -27,16 +27,18 @@ describe('Pantalla de inicio de sesión', () => {
   it('muestra cada campo con su etiqueta y la contraseña oculta', async () => {
     renderizarApp('/login');
 
-    expect(await screen.findByLabelText('Correo, usuario o teléfono')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Correo')).toBeInTheDocument();
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password');
     expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
   });
 
   it('no ofrece accesos rápidos, cambio de rol ni contraseñas de demostración (auditoría S1 y S2)', async () => {
     renderizarApp('/login');
-    await screen.findByLabelText('Correo, usuario o teléfono');
+    await screen.findByLabelText('Correo');
 
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    // Solo «Ingresar» y el «Mostrar contraseña» del campo (ADR-0033); ningún acceso rápido ni cambio de rol.
+    expect(screen.getAllByRole('button').map((boton) => boton.getAttribute('aria-label') ?? boton.textContent))
+      .toEqual(['Mostrar contraseña', 'Ingresar']);
     expect(screen.queryByText(/Demo2026/)).not.toBeInTheDocument();
   });
 

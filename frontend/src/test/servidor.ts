@@ -14,6 +14,10 @@ export const servidor = setupServer(
   http.get('*/api/v1/estadisticas/pedidos', ({ request }) =>
     HttpResponse.json(estadisticasVacias(Number(new URL(request.url).searchParams.get('anio'))))),
   http.get('*/api/v1/alertas', () => HttpResponse.json([])),
+  // ADR-0032: la campana y Mi bandeja piden los avisos de etapa en cada pantalla con sesión.
+  http.get('*/api/v1/avisos', () =>
+    HttpResponse.json({ avisos: [], noLeidos: 0, leidasHasta: '2026-10-27T00:00:00Z' })),
+  http.post('*/api/v1/avisos/leidos', () => HttpResponse.json({ leidasHasta: '2026-10-27T00:00:00Z' })),
   http.get('*/api/v1/pedidos/:id/documentos', () => HttpResponse.json([])),
   // ADR-0035: un pedido de las versiones anteriores no gestiona BL ni tiene checklist ni alertas simuladas.
   http.get('*/api/v1/pedidos/:id/embarques', () => HttpResponse.json({
