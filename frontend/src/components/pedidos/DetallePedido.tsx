@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, BotIcon, RotateCwIcon } from 'lucide-react';
+import { ArrowLeftIcon, BotIcon, CalendarRangeIcon, ChevronDownIcon, RotateCwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePausarActualizacion } from '@/api/actualizacion';
@@ -60,6 +60,8 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
     adjuntos: Adjunto[];
   } | null>(null);
   const [reasignando, setReasignando] = useState(false);
+  // Pedido de la usuaria (2026-11-29): el cronograma se abre con un botón junto a «Ver historial», no al final.
+  const [verCronograma, setVerCronograma] = useState(false);
   // Paso 5.4: con un diálogo de acción o de reasignación abierto no se refresca solo; al confirmar, el servidor
   // vuelve a comprobar la etapa esperada (y la entrada o la versión, según la operación).
   usePausarActualizacion(accion !== null || reasignando);
@@ -169,6 +171,7 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
 
   // Desde el cronograma: lleva el panel a esa etapa y la muestra.
   function irAEtapa(numero: number) {
+    setVerCronograma(false);
     setElegida(numero);
     requestAnimationFrame(() => document.getElementById('linea-de-tiempo')?.scrollIntoView({ block: 'start' }));
   }
@@ -184,6 +187,14 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
           </Link>
         </Button>
         <div className="flex flex-wrap items-center gap-2">
+          {/* 2026-11-29: el cronograma de llegada se despliega aquí arriba, junto al historial. */}
+          <Button variant={verCronograma ? 'secondary' : 'outline'} size="sm" aria-expanded={verCronograma}
+            aria-controls="cronograma-desplegable" onClick={() => setVerCronograma((v) => !v)}>
+            <CalendarRangeIcon data-icon="inline-start" />
+            Cronograma
+            <ChevronDownIcon data-icon="inline-end" aria-hidden="true"
+              className={verCronograma ? 'rotate-180 transition-transform' : 'transition-transform'} />
+          </Button>
           {/* Mejora visual del 2026-10-27: el historial se abre bajo demanda en un panel lateral. */}
           <PanelHistorial pedidoId={detalle.id} numeroPedido={detalle.numero} tipoFlujo={detalle.tipoFlujo} personas={personas} bodega={detalle.bodega} />
           {/* Paso 7.5: acceso al asistente para los roles de F7-D4; el servidor vuelve a decidirlo. */}
@@ -197,6 +208,12 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
           )}
         </div>
       </div>
+
+      {verCronograma && (
+        <div id="cronograma-desplegable">
+          <CronogramaPedido pedido={detalle} etapaLlegada={etapaLlegada} onIrAEtapa={irAEtapa} />
+        </div>
+      )}
 
       <header className="flex flex-col gap-2 rounded-lg border bg-card p-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -315,9 +332,7 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
       </div>
 
       {/* Richard (2026-10-27): el recuadro «Carpeta de Drive del pedido» ya no se muestra; la carpeta se sigue creando
-          en el servidor al crear el pedido (ADR-0027). */}
-      <CronogramaPedido pedido={detalle} etapaLlegada={etapaLlegada} onIrAEtapa={irAEtapa} />
-
+          en el servidor al crear el pedido (ADR-0027). El cronograma pasó al botón de arriba (2026-11-29). */}
 
       {/* La acción queda fija mientras el diálogo está abierto: si el servidor responde 409, el aviso se ve aunque el
           pedido ya muestre otra etapa. */}
