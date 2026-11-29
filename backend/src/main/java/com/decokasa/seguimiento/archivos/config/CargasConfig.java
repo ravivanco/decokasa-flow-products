@@ -173,6 +173,10 @@ public class CargasConfig {
 
     /** Causa depurada: código del contrato, causa de Google o solo el tipo; nunca el mensaje (puede llevar datos). */
     private static String causa(RuntimeException error) {
+        if (error instanceof ProblemaCarga problema && !problema.diagnostico().isEmpty()) {
+            // Qué comprobación no coincidió (sin identificadores ni enlaces): para diagnosticar sin datos privados.
+            return problema.codigo().name()+" detalle="+problema.diagnostico();
+        }
         if (error instanceof com.decokasa.seguimiento.compartido.domain.ErrorDeDominio dominio) {
             return dominio.codigo().name();
         }
