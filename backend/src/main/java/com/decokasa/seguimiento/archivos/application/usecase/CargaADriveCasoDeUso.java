@@ -135,19 +135,44 @@ public final class CargaADriveCasoDeUso implements AlmacenCargas {
         if (estado.driveId() == null || estado.carpetaId() == null) { throw ProblemaCarga.incompleta(); }
         try {
             AlmacenArchivos.Remoto r = drive.metadatos(estado.driveId()).orElseThrow(DriveNoDisponible::alSubir);
-            if (!estado.driveId().equals(r.id()) || r.tamano() != carga.tamanoBytes()
-                    || !carga.adjuntoReservadoId().toString().equals(r.adjuntoId())
-                    || !carga.pedidoId().toString().equals(r.pedidoId())
-                    || !carga.entradaId().toString().equals(r.entradaId())
-                    || !r.padres().equals(List.of(estado.carpetaId())) || r.enPapelera() || !r.propietario()
-                    || !r.unidadCompartida().isBlank() || r.tipo().startsWith("application/vnd.google-apps.")
-                    || r.enlace() == null || !r.enlace().matches("https://drive\\.google\\.com/[^\\s]{1,2000}")) {
-                throw ProblemaCarga.conflicto();
+            String fallos = comprobacionesFallidas(carga, estado, r);
+            if (!fallos.isEmpty()) {
+                throw ProblemaCarga.conflicto(fallos);
             }
             return new Confirmado(new EnDrive(r.id(), r.enlace(), estado.carpetaId()), r.sha256(), r.md5());
         } catch (FalloIntegracionGoogle fallo) {
             throw traducir(fallo);
         }
+    }
+
+    /**
+     * Las mismas comprobaciones de siempre sobre lo que Drive dice del archivo; devuelve los nombres de las que fallaron
+     * (vacío si todas pasan). Para el registro: sin identificadores, enlaces ni nombres, solo qué falló, tamaños y tipo.
+     */
+    static String comprobacionesFallidas(CargaArchivo carga, SesionCargaDrive.Estado estado, AlmacenArchivos.Remoto r) {
+        List<String> fallos = new java.util.ArrayList<>();
+        if (!estado.driveId().equals(r.id())) { fallos.add("id"); }
+        if (r.tamano() != carga.tamanoBytes()) { fallos.add("tamano(drive=" + r.tamano() + ",esperado=" + carga.tamanoBytes() + ")"); }
+        marca(fallos, "marca_adjunto", carga.adjuntoReservadoId().toString(), r.adjuntoId());
+        marca(fallos, "marca_pedido", carga.pedidoId().toString(), r.pedidoId());
+        marca(fallos, "marca_entrada", carga.entradaId().toString(), r.entradaId());
+        if (!r.padres().equals(List.of(estado.carpetaId()))) {
+            fallos.add("carpeta(padres=" + r.padres().size() + ",esperada_entre_ellos=" + r.padres().contains(estado.carpetaId()) + ")");
+        }
+        if (r.enPapelera()) { fallos.add("en_papelera"); }
+        if (!r.propietario()) { fallos.add("no_propietario"); }
+        if (!r.unidadCompartida().isBlank()) { fallos.add("unidad_compartida"); }
+        if (r.tipo().startsWith("application/vnd.google-apps.")) { fallos.add("tipo(" + r.tipo() + ")"); }
+        if (r.enlace() == null || r.enlace().isBlank()) {
+            fallos.add("enlace(vacio)");
+        } else if (!r.enlace().matches("https://drive\\.google\\.com/[^\\s]{1,2000}")) {
+            fallos.add("enlace(otro_formato,empieza_por_https_drive=" + r.enlace().startsWith("https://drive.google.com/") + ")");
+        }
+        return String.join(",", fallos);
+    }
+
+    private static void marca(List<String> fallos, String nombre, String esperado, String enDrive) {
+        if (!esperado.equals(enDrive)) { fallos.add(nombre + (enDrive == null || enDrive.isBlank() ? "(vacia)" : "(distinta)")); }
     }
 
     /**
