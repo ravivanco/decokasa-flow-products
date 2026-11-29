@@ -2,6 +2,7 @@ package com.decokasa.seguimiento.archivos.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.decokasa.seguimiento.archivos.application.port.out.AdjuntoRepositorio;
 import com.decokasa.seguimiento.archivos.application.port.out.AlmacenArchivos;
 import com.decokasa.seguimiento.archivos.application.port.out.SesionCargaDrive;
 import com.decokasa.seguimiento.archivos.domain.CargaArchivo;
@@ -81,6 +82,9 @@ class ComprobacionDriveDiagnosticoTest {
                 "https://docs.google.com/spreadsheets/d/" + DRIVE_ID + "/edit?usp=drivesdk&ouid=1&rtpof=true&sd=true");
 
         assertThat(CargaADriveCasoDeUso.comprobacionesFallidas(carga, estado, excel)).isEmpty();
+        // El registro del documento acepta el mismo enlace (en producción fallaba aquí después del primer arreglo).
+        var enDrive = new AdjuntoRepositorio.EnDrive(excel.id(), excel.enlace(), CARPETA);
+        assertThat(enDrive.enlace()).startsWith("https://docs.google.com/");
     }
 
     @Test
