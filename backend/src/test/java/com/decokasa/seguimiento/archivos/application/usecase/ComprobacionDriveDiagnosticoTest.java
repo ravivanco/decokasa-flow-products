@@ -65,12 +65,22 @@ class ComprobacionDriveDiagnosticoTest {
     void elEnlaceVacioOConOtroFormatoSeNombraSinCopiarloAlRegistro() {
         var vacio = remoto(887_304, carga.adjuntoReservadoId().toString(), List.of(CARPETA), true, "application/pdf", "");
         var otro = remoto(887_304, carga.adjuntoReservadoId().toString(), List.of(CARPETA), true, "application/pdf",
-                "https://docs.google.com/document/d/" + DRIVE_ID);
+                "https://ejemplo.test/file/d/" + DRIVE_ID);
 
         assertThat(CargaADriveCasoDeUso.comprobacionesFallidas(carga, estado, vacio)).isEqualTo("enlace(vacio)");
         String fallos = CargaADriveCasoDeUso.comprobacionesFallidas(carga, estado, otro);
-        assertThat(fallos).isEqualTo("enlace(otro_formato,empieza_por_https_drive=false)");
-        assertThat(fallos).doesNotContain(DRIVE_ID, "docs.google.com", carga.pedidoId().toString());
+        assertThat(fallos).isEqualTo("enlace(otro_formato)");
+        assertThat(fallos).doesNotContain(DRIVE_ID, "ejemplo.test", carga.pedidoId().toString());
+    }
+
+    @Test
+    void unExcelConEnlaceDeHojasDeCalculoPasaTodasLasComprobaciones() {
+        // Caso real de producción (2026-11-29): Drive devuelve docs.google.com para un .xlsx y se rechazaba.
+        var excel = remoto(887_304, carga.adjuntoReservadoId().toString(), List.of(CARPETA), true,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "https://docs.google.com/spreadsheets/d/" + DRIVE_ID + "/edit?usp=drivesdk&ouid=1&rtpof=true&sd=true");
+
+        assertThat(CargaADriveCasoDeUso.comprobacionesFallidas(carga, estado, excel)).isEmpty();
     }
 
     @Test
