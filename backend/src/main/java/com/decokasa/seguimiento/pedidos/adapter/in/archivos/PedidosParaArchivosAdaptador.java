@@ -24,7 +24,8 @@ public class PedidosParaArchivosAdaptador implements PedidosParaArchivos {
             UUID entradaEsperadaId) {
         AutorizarArchivosDePedido.AutorizacionSubida autorizacion = autorizar.autorizarSubida(solicitante, pedidoId,
                 etapa, entradaEsperadaId);
-        return new AutorizacionSubida(autorizacion.pedido(), autorizacion.actor(), autorizacion.entradaId());
+        return new AutorizacionSubida(autorizacion.pedido(), autorizacion.actor(), autorizacion.entradaId(),
+                autorizacion.admiteComprimidos());
     }
 
     @Override

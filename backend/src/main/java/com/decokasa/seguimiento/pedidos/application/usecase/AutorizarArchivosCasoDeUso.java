@@ -54,7 +54,8 @@ public final class AutorizarArchivosCasoDeUso implements AutorizarArchivosDePedi
         ActorVigente actor = apoyo.solicitante(solicitante);
         apoyo.exigirPais(actor, pedido);
         ContratoDeFlujo flujoDelPedido = flujos.porId(pedido.flujoId());
-        CodigoRol rol = flujoDelPedido.etapa(pedido.etapaActual()).rolResponsable();
+        var etapaActual = flujoDelPedido.etapa(pedido.etapaActual());
+        CodigoRol rol = etapaActual.rolResponsable();
         Interviniente interviniente = pedido.autorizarSubida(etapa, entradaEsperadaId, rol,
                 habilitadas.para(flujoDelPedido.etapas()), actor);
         UUID entradaId = pedido.etapas().stream()
@@ -62,7 +63,8 @@ public final class AutorizarArchivosCasoDeUso implements AutorizarArchivosDePedi
                 .map(EtapaDePedido::entradaId)
                 .findFirst()
                 .orElseThrow();
-        return new AutorizacionSubida(pedido.datosDelPedido(), interviniente, entradaId);
+        // La subida siempre es a la etapa actual (lo exige autorizarSubida): sus formatos los define esa etapa (V42).
+        return new AutorizacionSubida(pedido.datosDelPedido(), interviniente, entradaId, etapaActual.admiteComprimidos());
     }
 
     @Override

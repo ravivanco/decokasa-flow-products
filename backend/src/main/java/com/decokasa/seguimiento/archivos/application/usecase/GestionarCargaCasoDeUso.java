@@ -122,9 +122,11 @@ public final class GestionarCargaCasoDeUso {
         String nombre=Adjunto.limpiarNombre(comando.nombre());
         // ADR-0026: la extensión se comprueba antes de reservar nada, sobre el mismo nombre guardado que se vuelve a
         // comprobar al finalizar (prepararFinal → recibir), junto con el contenido.
-        FormatoArchivo.desdeNombre(nombre);
+        FormatoArchivo.desdeNombre(nombre,true); // Solo extensiones desconocidas; la etapa decide los comprimidos abajo.
         String tipo=Adjunto.validarTipoDocumento(comando.tipoDocumento());
-        pedidos.autorizarSubida(solicitante,comando.pedidoId(),comando.etapa(),comando.entradaEsperadaId());
+        var autorizacion=pedidos.autorizarSubida(solicitante,comando.pedidoId(),comando.etapa(),comando.entradaEsperadaId());
+        // V42: ZIP y RAR solo donde la etapa los admite (Codificación); en las demás se rechazan antes de reservar.
+        FormatoArchivo.desdeNombre(nombre,autorizacion.admiteComprimidos());
         Instant ahora=reloj.ahora();
         CargaArchivo actual=cargas.crearSiAusente(new CargaArchivo(UUID.randomUUID(),solicitante.usuarioId(),
                 comando.claveIdempotencia(),comando.pedidoId(),comando.etapa(),comando.entradaEsperadaId(),

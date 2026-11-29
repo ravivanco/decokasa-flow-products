@@ -9,7 +9,8 @@ public record DefinicionFlujoRespuesta(String pais, String tipoFlujo, int versio
 
     public record Etapa(int numero, String nombre, String rolResponsable, String estadoPlazo, Integer revisaEtapa,
             Plazo plazo, List<Accion> acciones, boolean automatica, boolean registraLlegada, Integer faseNumero,
-            String faseNombre, boolean gestionaEmbarques, boolean apruebaEmbarques, boolean checklistDocumentos) {
+            String faseNombre, boolean gestionaEmbarques, boolean apruebaEmbarques, boolean checklistDocumentos,
+            boolean admiteComprimidos) {
     }
 
     public record Plazo(int cantidad, String tipo) {
@@ -46,7 +47,7 @@ public record DefinicionFlujoRespuesta(String pais, String tipoFlujo, int versio
                 etapa.rolResponsable() == null ? null : etapa.rolResponsable().valor(), estado, etapa.revisaEtapa(),
                 plazo, etapa.acciones().stream().map(DefinicionFlujoRespuesta::accion).toList(), etapa.automatica(),
                 etapa.registraLlegada(), etapa.faseNumero(), etapa.faseNombre(), etapa.gestionaEmbarques(),
-                etapa.apruebaEmbarques(), etapa.checklistDocumentos());
+                etapa.apruebaEmbarques(), etapa.checklistDocumentos(), etapa.admiteComprimidos());
     }
 
     private static Accion accion(DescribirFlujo.Accion accion) {

@@ -229,6 +229,8 @@ const esquemaDefinicionFlujo = z.object({
       gestionaEmbarques: z.boolean().optional(),
       apruebaEmbarques: z.boolean().optional(),
       checklistDocumentos: z.boolean().optional(),
+      // V42: la etapa admite ZIP y RAR además de los formatos de siempre (Codificación).
+      admiteComprimidos: z.boolean().optional(),
     }),
   ),
 });

@@ -73,6 +73,9 @@ public class DefinicionEtapaEntity {
     @Column(name = "checklist_documentos")
     private boolean checklistDocumentos;
 
+    @Column(name = "admite_comprimidos")
+    private boolean admiteComprimidos;
+
     protected DefinicionEtapaEntity() {
     }
 
@@ -146,5 +149,9 @@ public class DefinicionEtapaEntity {
 
     boolean isChecklistDocumentos() {
         return checklistDocumentos;
+    }
+
+    boolean isAdmiteComprimidos() {
+        return admiteComprimidos;
     }
 }

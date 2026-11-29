@@ -16,7 +16,16 @@ import java.util.Objects;
 public record DefinicionEtapa(int numero, String nombre, CodigoRol rolResponsable, PlazoDeEtapa plazo,
         boolean automatica, Integer revisaEtapa, boolean registraLlegada, EstimacionDeEtapa estimacionDeReferencia,
         Integer faseNumero, String faseNombre, boolean gestionaEmbarques, boolean apruebaEmbarques,
-        boolean checklistDocumentos) implements ContratoDeEtapa {
+        boolean checklistDocumentos, boolean admiteComprimidos) implements ContratoDeEtapa {
+
+    /** Etapa que no admite comprimidos (anteriores a V42). */
+    public DefinicionEtapa(int numero, String nombre, CodigoRol rolResponsable, PlazoDeEtapa plazo,
+            boolean automatica, Integer revisaEtapa, boolean registraLlegada, EstimacionDeEtapa estimacionDeReferencia,
+            Integer faseNumero, String faseNombre, boolean gestionaEmbarques, boolean apruebaEmbarques,
+            boolean checklistDocumentos) {
+        this(numero, nombre, rolResponsable, plazo, automatica, revisaEtapa, registraLlegada, estimacionDeReferencia,
+                faseNumero, faseNombre, gestionaEmbarques, apruebaEmbarques, checklistDocumentos, false);
+    }
 
     /** Etapa sin fase ni atributos de embarque (anteriores a V32). */
     public DefinicionEtapa(int numero, String nombre, CodigoRol rolResponsable, PlazoDeEtapa plazo,

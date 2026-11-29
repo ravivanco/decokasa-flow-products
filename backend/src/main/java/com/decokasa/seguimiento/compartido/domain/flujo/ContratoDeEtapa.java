@@ -60,4 +60,9 @@ public interface ContratoDeEtapa {
     default boolean checklistDocumentos() {
         return false;
     }
+
+    /** Etapa que admite archivos comprimidos ZIP y RAR, además de los formatos de siempre (V42: Codificación). */
+    default boolean admiteComprimidos() {
+        return false;
+    }
 }
