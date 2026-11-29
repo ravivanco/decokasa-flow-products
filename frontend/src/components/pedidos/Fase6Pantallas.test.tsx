@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { admin, ana, problema } from '@/test/apiFicticia';
 import { flujoAReal, flujoBReal } from '@/test/flujosFase6';
 import { apiPedido, pagina, pedidoDetalle, resumenDe } from '@/test/pedidosFicticios';
-import { abrirConSesion } from '@/test/renderizarApp';
+import { abrirConSesion , abrirBandejaPorEtapa } from '@/test/renderizarApp';
 import { servidor } from '@/test/servidor';
 
 beforeEach(() => servidor.use(
@@ -67,7 +67,7 @@ describe('Fase 6: creación y definiciones separadas, API simulada explícita', 
     const a = resumenDe(pedidoDetalle({ etapaActual: 3 }));
     const b = { ...a, id: '0193f0a0-0000-7000-8000-000000000002', numero: 'DK-EC-2026-0002', tipoFlujo: 'B', nombreEtapaActual: 'Codificación' };
     servidor.use(http.get('*/api/v1/pedidos/bandeja', () => HttpResponse.json(pagina([a, b]))));
-    abrirConSesion({ ...ana, roles: ['marketing', 'asistente_compras'] }, '/bandeja');
+    await abrirBandejaPorEtapa({ ...ana, roles: ['marketing', 'asistente_compras'] });
     const revision = await screen.findByRole('heading', { name: 'A3 · Revisión y aprobación' });
     const codificacion = await screen.findByRole('heading', { name: 'B3 · Codificación' });
     expect(within(revision.closest('section')!).getByRole('link', { name: a.numero })).toBeInTheDocument();

@@ -1,5 +1,7 @@
 import { BotIcon, CheckCircle2Icon, CircleAlertIcon, PowerIcon, PowerOffIcon, RotateCwIcon, ShieldCheckIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { mensajeDeError } from '@/api/mensajes';
@@ -82,13 +84,23 @@ export function ConfiguracionAsistente() {
     onSettled: actualizar,
   });
 
-  async function ejecutar(accion: () => Promise<unknown>, falla: string) {
+  const navegar = useNavigate();
+  async function ejecutar(accion: () => Promise<unknown>, falla: string): Promise<boolean> {
     setError(null);
     try {
       await accion();
+      return true;
     } catch (fallo) {
       setError(mensajeDeError(fallo, falla));
+      return false;
     }
+  }
+  // 2026-11-29: tras activar el asistente se vuelve al Inicio con un aviso; si falla, se queda aquí con el error.
+  async function activar(version: number) {
+    const hecho = await ejecutar(() => cambiar.mutateAsync({ habilitada: true, version }), 'No se pudo activar el asistente.');
+    if (!hecho) return;
+    toast.success('Asistente IA activado.', { id: 'asistente-activado' });
+    navegar('/inicio');
   }
 
   const datos = configuracion.data;
@@ -180,8 +192,7 @@ export function ConfiguracionAsistente() {
                   </Button>
                 ) : (
                   <Button disabled={cambiar.isPending || !datos.entornoHabilitado || !tarifa?.validada}
-                    onClick={() => void ejecutar(() => cambiar.mutateAsync({ habilitada: true, version: datos.version }),
-                      'No se pudo activar el asistente.')}>
+                    onClick={() => void activar(datos.version)}>
                     <PowerIcon data-icon="inline-start" />
                     Activar asistente
                   </Button>

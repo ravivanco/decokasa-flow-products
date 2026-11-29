@@ -11,7 +11,7 @@ describe('Rutas protegidas', () => {
     const app = renderizarApp('/usuarios');
 
     await waitFor(() => expect(app.router.state.location.pathname).toBe('/login'));
-    expect(await screen.findByLabelText('Correo, usuario o teléfono')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Correo')).toBeInTheDocument();
   });
 
   it('sin sesión, /inicio también lleva al login', async () => {

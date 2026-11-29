@@ -107,7 +107,7 @@ describe('Sesión en el navegador', () => {
     renderizarApp('/usuarios');
 
     expect((await screen.findByText('Cargando…')).closest('[role="status"]')).not.toBeNull();
-    expect(screen.queryByLabelText('Correo, usuario o teléfono')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Correo')).not.toBeInTheDocument();
     responder();
     expect(await screen.findByRole('heading', { name: 'Usuarios' })).toBeInTheDocument();
   });

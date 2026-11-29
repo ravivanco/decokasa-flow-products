@@ -15,7 +15,7 @@ import {
   pedidoDetalle,
   persona,
 } from '@/test/pedidosFicticios';
-import { abrirConSesion } from '@/test/renderizarApp';
+import { abrirConSesion, abrirHistorial } from '@/test/renderizarApp';
 import { servidor } from '@/test/servidor';
 
 // Archivos (P-05, P-17, P-18), observaciones (P-19), reasignación (P-07) y permisos con varios roles. Los botones son
@@ -227,10 +227,12 @@ describe('Observaciones', () => {
       texto: 'Nota ficticia',
       adjuntoIds: [],
     });
-    await waitFor(() => expect(api.cuenta('GET', '/historial')).toBeGreaterThan(historialAntes));
     await waitFor(() => expect(api.cuenta('GET', '/detalle')).toBeGreaterThan(detalleAntes));
     expect(screen.getByRole('button', { name: /^A2 .*, etapa actual$/ })).toHaveAttribute('aria-current', 'step');
     expect(screen.getByLabelText('Nueva observación')).toHaveValue('');
+    // El historial se pide al abrir su panel (ADR-0029): después de publicar se vuelve a leer del servidor.
+    await abrirHistorial();
+    await waitFor(() => expect(api.cuenta('GET', '/historial')).toBeGreaterThan(historialAntes));
   });
 
   it('no publica una observación vacía', async () => {

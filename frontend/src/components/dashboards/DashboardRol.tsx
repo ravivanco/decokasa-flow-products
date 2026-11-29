@@ -1,5 +1,7 @@
 import { InboxIcon, ListIcon, PlusIcon } from 'lucide-react';
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { useDefinicionesVigentes } from '@/api/pedidos';
 import { useUsuarioActual } from '@/auth/SesionProvider';
 import { flujosQuePuedeCrear } from '@/components/pedidos/formato';
@@ -64,6 +66,16 @@ export function DashboardRol() {
   const paneles = panelesDe(usuario.roles);
   // Fase 6: crear según las definiciones (A el admin, B Compras China; P-14). El servidor lo vuelve a decidir.
   const creables = flujosQuePuedeCrear(useDefinicionesVigentes(), usuario.roles);
+  // Vuelta desde Google tras «Conectar Google Drive» (2026-11-29): el servidor redirige aquí con ?google=conectado. Se
+  // avisa una vez y se limpia la dirección para que recargar no repita el aviso.
+  const [parametros] = useSearchParams();
+  const navegar = useNavigate();
+  const googleConectado = parametros.get('google') === 'conectado';
+  useEffect(() => {
+    if (!googleConectado) return;
+    toast.success('Google Drive conectado. Ya se pueden subir documentos.', { id: 'google-conectado' });
+    navegar('/inicio', { replace: true });
+  }, [googleConectado, navegar]);
 
   return (
     <section className="flex flex-col gap-4">
