@@ -9,6 +9,8 @@ import com.decokasa.seguimiento.asistente.adapter.out.manifiesto.ManifiestoPilot
 import com.decokasa.seguimiento.asistente.adapter.out.modulos.CuentasParaAsistenteAdaptador;
 import com.decokasa.seguimiento.asistente.adapter.out.modulos.DocumentosParaAsistenteAdaptador;
 import com.decokasa.seguimiento.asistente.adapter.out.modulos.PedidosParaAsistenteAdaptador;
+import com.decokasa.seguimiento.asistente.adapter.out.openai.CredencialOpenAI;
+import com.decokasa.seguimiento.asistente.adapter.out.openai.OpenAIAsistenteIA;
 import com.decokasa.seguimiento.asistente.application.port.in.AbrirConversacion;
 import com.decokasa.seguimiento.asistente.application.port.in.BorrarConversacionesVencidas;
 import com.decokasa.seguimiento.asistente.application.port.in.ConsultarConsumoIA;
@@ -35,11 +37,14 @@ import com.decokasa.seguimiento.asistente.application.usecase.GestionarConfigura
 import com.decokasa.seguimiento.asistente.application.usecase.GestionarTarifasIACasoDeUso;
 import com.decokasa.seguimiento.asistente.application.usecase.PreguntarCasoDeUso;
 import com.decokasa.seguimiento.compartido.application.port.out.Reloj;
+import com.decokasa.seguimiento.embarques.application.port.in.GestionarEmbarques;
 import com.decokasa.seguimiento.pedidos.application.port.in.AutorizarArchivosDePedido;
 import com.decokasa.seguimiento.pedidos.application.port.in.ConsultarPedidos;
 import com.decokasa.seguimiento.usuarios.application.port.in.ConsultarResponsables;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Locale;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -61,10 +66,21 @@ public class AsistenteConfig {
     /** F7-D3: única marca que permite enviar documentos, y solo sin documentos reales autorizados (F7-D6). */
     static final String PILOTO_FICTICIO = "PILOTO_FICTICIO";
 
+    /** ADR-0036: proveedor del asistente. {@code openai} (por defecto) o {@code claude}. */
+    static final String OPENAI = "openai";
+    static final String CLAUDE = "claude";
+
+    static String proveedor(String valor) {
+        String limpio = valor == null ? "" : valor.strip().toLowerCase(Locale.ROOT);
+        return CLAUDE.equals(limpio) ? CLAUDE : OPENAI;
+    }
+
     @Bean
     ConfiguracionAsistente configuracionAsistente(
             @Value("${decokasa.ia.habilitada:false}") boolean habilitada,
-            @Value("${decokasa.ia.claude-api-key:}") String clave,
+            @Value("${decokasa.ia.proveedor:openai}") String proveedor,
+            @Value("${decokasa.ia.claude-api-key:}") String claveClaude,
+            @Value("${decokasa.ia.openai-api-key:}") String claveOpenAI,
             @Value("${decokasa.ia.modelo:}") String modelo,
             @Value("${decokasa.ia.entorno:}") String entorno,
             @Value("${decokasa.ia.documentos-reales-autorizados:false}") boolean documentosReales,
@@ -72,22 +88,32 @@ public class AsistenteConfig {
             @Value("${decokasa.ia.max-tokens-respuesta:4000}") int maxTokens,
             @Value("${decokasa.ia.limite-bytes-documento:10485760}") long limiteBytes,
             @Value("${decokasa.ia.espera-segundos:60}") long espera) {
+        String clave = CLAUDE.equals(proveedor(proveedor)) ? claveClaude : claveOpenAI;
         boolean activa = habilitada && !clave.isBlank() && !modelo.isBlank();
         boolean piloto = PILOTO_FICTICIO.equals(entorno.strip()) && !documentosReales;
         return new ConfiguracionAsistente(activa, piloto, Duration.ofDays(dias), maxTokens, limiteBytes, modelo,
-                Duration.ofSeconds(espera));
+                Duration.ofSeconds(espera), documentosReales);
     }
 
     @Bean
     AsistenteIA asistenteIA(ConfiguracionAsistente configuracion,
-            @Value("${decokasa.ia.claude-api-key:}") String clave,
+            @Value("${decokasa.ia.proveedor:openai}") String proveedor,
+            @Value("${decokasa.ia.claude-api-key:}") String claveClaude,
+            @Value("${decokasa.ia.openai-api-key:}") String claveOpenAI,
             @Value("${decokasa.ia.modelo:}") String modelo,
-            @Value("${decokasa.ia.url-base:https://api.anthropic.com}") String urlBase,
-            @Value("${decokasa.ia.espera-segundos:60}") long espera) {
+            @Value("${decokasa.ia.url-base:https://api.anthropic.com}") String urlBaseClaude,
+            @Value("${decokasa.ia.openai-url-base:https://api.openai.com/v1}") String urlBaseOpenAI,
+            @Value("${decokasa.ia.openai-razonamiento:low}") String razonamiento,
+            @Value("${decokasa.ia.espera-segundos:60}") long espera, JsonMapper json) {
         if (!configuracion.habilitada()) {
             return new AsistenteIADesactivado();
         }
-        return new ClaudeAsistenteIA(new CredencialClaude(clave), modelo, urlBase, Duration.ofSeconds(espera));
+        if (CLAUDE.equals(proveedor(proveedor))) {
+            return new ClaudeAsistenteIA(new CredencialClaude(claveClaude), modelo, urlBaseClaude,
+                    Duration.ofSeconds(espera));
+        }
+        return new OpenAIAsistenteIA(new CredencialOpenAI(claveOpenAI), modelo, urlBaseOpenAI,
+                Duration.ofSeconds(espera), razonamiento, json);
     }
 
     @Bean
@@ -102,8 +128,10 @@ public class AsistenteConfig {
     }
 
     @Bean
-    PedidosParaAsistente pedidosParaAsistente(ConsultarPedidos consultar, AutorizarArchivosDePedido autorizar) {
-        return new PedidosParaAsistenteAdaptador(consultar, autorizar);
+    PedidosParaAsistente pedidosParaAsistente(ConsultarPedidos consultar, AutorizarArchivosDePedido autorizar,
+            ObjectProvider<GestionarEmbarques> embarques) {
+        // ADR-0036: los BL del pedido, con los permisos de embarques; sin el módulo, el asistente responde sin ellos.
+        return new PedidosParaAsistenteAdaptador(consultar, autorizar, embarques.getIfAvailable());
     }
 
     @Bean
@@ -148,6 +176,43 @@ public class AsistenteConfig {
             PresupuestoIA presupuesto, TarifasIA tarifas, ConfiguracionAsistente configuracion, Reloj reloj) {
         return new GestionarConfiguracionIACasoDeUso(cuentas, conversaciones, presupuesto, tarifas, configuracion,
                 reloj);
+    }
+
+    // ---- ADR-0037: resumen de embarque por IA ---------------------------------------------------------------------
+
+    @Bean
+    com.decokasa.seguimiento.asistente.application.port.out.TextoDeHojas textoDeHojas() {
+        return new com.decokasa.seguimiento.asistente.adapter.out.hojas.LectorHojas();
+    }
+
+    @Bean
+    com.decokasa.seguimiento.asistente.application.port.out.ArchivosParaResumen archivosParaResumen(
+            DescargarArchivo descargar) {
+        return new com.decokasa.seguimiento.asistente.adapter.out.modulos.ArchivosParaResumenAdaptador(descargar);
+    }
+
+    @Bean
+    com.decokasa.seguimiento.asistente.application.port.out.ExtractorSolicitud extractorSolicitud(AsistenteIA asistente,
+            JsonMapper json) {
+        return new com.decokasa.seguimiento.asistente.adapter.out.extraccion.ExtractorSolicitudIA(asistente, json);
+    }
+
+    @Bean
+    com.decokasa.seguimiento.asistente.application.port.in.ResumenesDeEmbarque resumenesDeEmbarque(
+            CuentasParaAsistente cuentas, PedidosParaAsistente pedidos,
+            com.decokasa.seguimiento.asistente.application.port.out.LecturasDeSolicitud lecturas,
+            com.decokasa.seguimiento.asistente.application.port.out.ArchivosParaResumen archivos,
+            com.decokasa.seguimiento.asistente.application.port.out.TextoDeHojas hojas,
+            com.decokasa.seguimiento.asistente.application.port.out.ExtractorSolicitud extractor,
+            PresupuestoIA presupuesto, ConfiguracionAsistente configuracion, Reloj reloj) {
+        return new com.decokasa.seguimiento.asistente.application.usecase.ResumenesDeEmbarqueCasoDeUso(cuentas,
+                pedidos, lecturas, archivos, hojas, extractor, presupuesto, configuracion, reloj);
+    }
+
+    @Bean
+    com.decokasa.seguimiento.asistente.adapter.in.eventos.OyenteResumenEmbarque oyenteResumenEmbarque(
+            com.decokasa.seguimiento.asistente.application.port.in.ResumenesDeEmbarque resumenes) {
+        return new com.decokasa.seguimiento.asistente.adapter.in.eventos.OyenteResumenEmbarque(resumenes);
     }
 
     @Bean

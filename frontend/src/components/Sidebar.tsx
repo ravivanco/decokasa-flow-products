@@ -1,4 +1,4 @@
-import { HomeIcon, InboxIcon, PackageIcon, ShieldCheckIcon, TargetIcon, UsersIcon, WarehouseIcon, type LucideIcon } from 'lucide-react';
+import { BotIcon, HomeIcon, InboxIcon, PackageIcon, ShieldCheckIcon, TargetIcon, UsersIcon, WarehouseIcon, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { esAdmin, useUsuarioActual } from '@/auth/SesionProvider';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,7 @@ const ENLACES: Enlace[] = [
   { a: '/usuarios', texto: 'Usuarios', icono: UsersIcon, soloAdmin: true },
   { a: '/roles', texto: 'Roles', icono: ShieldCheckIcon, soloAdmin: true },
   { a: '/configuracion/plazos', texto: 'Meta de plazos', icono: TargetIcon, soloAdmin: true },
+  { a: '/configuracion/asistente', texto: 'Asistente IA', icono: BotIcon, soloAdmin: true },
 ];
 
 export function Sidebar() {

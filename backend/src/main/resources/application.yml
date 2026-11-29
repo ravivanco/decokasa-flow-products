@@ -144,12 +144,21 @@ decokasa:
     # ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN o un perfil de "ant auth login" del equipo. Sin clave, la IA no se
     # activa y el resto del sistema arranca. Nunca se registra ni se devuelve en una respuesta.
     claude-api-key: ${DECOKASA_CLAUDE_API_KEY:}
+    # ADR-0036 (cliente, 2026-11-22): proveedor del asistente, openai (por defecto) o claude. Con openai se usa la clave
+    # de API de la empresa en DECOKASA_OPENAI_API_KEY (nunca OPENAI_API_KEY del equipo); sin clave, la IA no se activa.
+    proveedor: ${IA_PROVEEDOR:openai}
+    openai-api-key: ${DECOKASA_OPENAI_API_KEY:}
+    openai-url-base: ${IA_OPENAI_URL_BASE:https://api.openai.com/v1}
+    # Esfuerzo de razonamiento de los modelos gpt-5 (low gasta menos tokens de salida). Vacío para modelos sin razonamiento.
+    openai-razonamiento: ${IA_OPENAI_RAZONAMIENTO:low}
     # F7-D2 (Richard, 2026-10-22): claude-haiku-5-5, sujeto a verificar su disponibilidad. Sin modelo, la IA no se
     # activa. Sin cambio automático a otros modelos.
     modelo: ${IA_MODELO:}
     # F7-D3: solo con PILOTO_FICTICIO (y sin documentos reales autorizados) se envían PDF del manifiesto. Con cualquier
     # otro valor no se envía ningún documento hasta F7-D6.
     entorno: ${IA_ENTORNO:}
+    # ADR-0036: true solo cuando el cliente acepte enviar al proveedor los PDF del pedido que cada persona puede abrir
+    # (nunca los confidenciales sin acceso). En false, el asistente responde con los datos del pedido y sus BL.
     documentos-reales-autorizados: ${IA_DOCUMENTOS_REALES_AUTORIZADOS:false}
     piloto:
       # Manifiesto revisado de los PDF ficticios (local, fuera de Git).
@@ -158,6 +167,10 @@ decokasa:
     conservacion-dias: 30
     borrado:
       automatico: ${IA_BORRADO_AUTOMATICO:true}
+    # ADR-0037: lectura de la Orden de Pedido para el resumen de embarque. Sin IA activa y tarifa validada no gasta nada.
+    lecturas:
+      automatico: ${IA_LECTURAS_AUTOMATICO:true}
+      intervalo-ms: ${IA_LECTURAS_INTERVALO_MS:20000}
   jwt:
     secreto: ${JWT_SECRETO:}
   sesion:
