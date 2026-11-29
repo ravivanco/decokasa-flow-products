@@ -269,7 +269,13 @@ public final class GoogleOAuthUsuario implements ConexionOAuthGoogle,
             throw error;
         } catch (Exception error) {
             // No adjuntar la causa: Jackson, JWT y HTTP pueden incluir secretos en mensajes o cuerpos.
-            LOG.warn("google.oauth no se completó la autorización tipo={}", error.getClass().getSimpleName());
+            // Solo nombres de clase de la cadena de causas (ConnectException, SSLHandshakeException…), nunca mensajes.
+            StringBuilder causas = new StringBuilder();
+            for (Throwable c = error.getCause(); c != null && causas.length() < 200; c = c.getCause()) {
+                causas.append(causas.isEmpty() ? "" : ">").append(c.getClass().getSimpleName());
+            }
+            LOG.warn("google.oauth no se completó la autorización tipo={} causa={}", error.getClass().getSimpleName(),
+                    causas.isEmpty() ? "-" : causas);
             throw new GoogleNoDisponible();
         }
     }

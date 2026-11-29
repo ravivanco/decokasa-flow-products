@@ -52,6 +52,9 @@ services:
       # local; vacía, la IA no se activa. Solo el backend la recibe; el frontend nunca.
       IA_HABILITADA: ${IA_HABILITADA:-false}
       DECOKASA_CLAUDE_API_KEY: ${DECOKASA_CLAUDE_API_KEY:-}
+      IA_PROVEEDOR: ${IA_PROVEEDOR:-openai}
+      DECOKASA_OPENAI_API_KEY: ${DECOKASA_OPENAI_API_KEY:-}
+      IA_OPENAI_RAZONAMIENTO: ${IA_OPENAI_RAZONAMIENTO:-low}
       IA_MODELO: ${IA_MODELO:-}
       IA_ENTORNO: ${IA_ENTORNO:-}
       IA_DOCUMENTOS_REALES_AUTORIZADOS: ${IA_DOCUMENTOS_REALES_AUTORIZADOS:-false}
