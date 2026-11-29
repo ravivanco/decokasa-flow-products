@@ -26,7 +26,7 @@ public interface AdjuntoRepositorio {
         public EnDrive {
             if (driveId == null || !driveId.matches("[A-Za-z0-9_-]{1,200}")
                     || carpetaId == null || !carpetaId.matches("[A-Za-z0-9_-]{1,200}")
-                    || enlace == null || !enlace.matches("https://drive\\.google\\.com/[^\\s]{1,2000}")) {
+                    || !com.decokasa.seguimiento.archivos.domain.EnlaceDrive.valido(enlace)) {
                 throw new IllegalArgumentException("Datos de Drive inválidos");
             }
         }
