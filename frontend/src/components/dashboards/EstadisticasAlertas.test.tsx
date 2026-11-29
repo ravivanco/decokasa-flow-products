@@ -31,11 +31,13 @@ describe('Inicio estadístico y alertas vigentes ADR-0029',()=>{
     preparar();const app=abrirConSesion(admin,'/inicio');
     await screen.findByText(/Mediana de 1 pedido finalizado/);
     expect(screen.getAllByText('2 min',{exact:true})[0]).toBeVisible();
-    expect(screen.getByText(/pocos casos/)).toBeVisible();
+    // Con menos de 5 finalizados lo advierten la tarjeta y el gráfico de los finalizados.
+    expect(screen.getAllByText(/pocos casos/i)[0]).toBeVisible();
     expect(screen.queryByRole('heading',{name:'Mi trabajo'})).not.toBeInTheDocument();
-    const graficos=screen.getAllByRole('button',{name:'Ver como tabla'});expect(graficos).toHaveLength(5);
+    // Cada gráfico (mes, año, estado, etapas, en curso y finalizados) ofrece su tabla equivalente.
+    const graficos=screen.getAllByRole('button',{name:'Ver como tabla'});expect(graficos.length).toBeGreaterThanOrEqual(5);
     for(const boton of graficos)await app.usuario.click(boton);
-    expect(screen.getAllByRole('table')).toHaveLength(5);
+    expect(screen.getAllByRole('table')).toHaveLength(graficos.length);
     expect(screen.getByRole('rowheader',{name:'FICTICIO-CERRADO'})).toBeVisible();
     expect(screen.getByRole('rowheader',{name:'FICTICIO-ABIERTO'})).toBeVisible();
     expect(screen.getAllByText('aún no llega').length).toBeGreaterThan(0);
@@ -73,14 +75,17 @@ describe('Inicio estadístico y alertas vigentes ADR-0029',()=>{
   });
   it('filtra abiertos/finalizados sin presentar antigüedad como duración final',async()=>{
     preparar();const app=abrirConSesion(ana,'/inicio');await screen.findByText(/Mediana de 1 pedido finalizado/);
-    const region=screen.getByRole('region',{name:'Tiempo de cada pedido'});
-    await app.usuario.click(within(region).getByRole('button',{name:'Ver como tabla'}));
-    await app.usuario.click(within(region).getByRole('button',{name:'Abiertos'}));
-    expect(within(region).getByRole('rowheader',{name:'FICTICIO-ABIERTO'})).toBeVisible();
-    expect(within(region).queryByRole('rowheader',{name:'FICTICIO-CERRADO'})).not.toBeInTheDocument();
-    expect(within(region).getByText('Abierto (antigüedad)')).toBeVisible();
-    await app.usuario.click(within(region).getByRole('button',{name:'Ver como gráfico'}));
-    expect(within(region).getByText(/y sigue/)).toBeVisible();
+    // Abiertos y finalizados van en gráficos separados: la antigüedad de un abierto nunca se presenta como duración.
+    const enCurso=screen.getByRole('region',{name:'¿Cuánto llevan los pedidos en curso?'});
+    await app.usuario.click(within(enCurso).getByRole('button',{name:'Ver como tabla'}));
+    expect(within(enCurso).getByRole('rowheader',{name:'FICTICIO-ABIERTO'})).toBeVisible();
+    expect(within(enCurso).queryByRole('rowheader',{name:'FICTICIO-CERRADO'})).not.toBeInTheDocument();
+    expect(within(enCurso).getByRole('columnheader',{name:'Lleva'})).toBeVisible();
+    const finalizados=screen.getByRole('region',{name:'¿Cuánto tardaron los pedidos finalizados?'});
+    await app.usuario.click(within(finalizados).getByRole('button',{name:'Ver como tabla'}));
+    expect(within(finalizados).getByRole('rowheader',{name:'FICTICIO-CERRADO'})).toBeVisible();
+    expect(within(finalizados).queryByRole('rowheader',{name:'FICTICIO-ABIERTO'})).not.toBeInTheDocument();
+    expect(within(finalizados).getByRole('columnheader',{name:'Duración'})).toBeVisible();
   });
   it('campana y bandeja comparten MIAS y desaparece la alerta cuando el servidor la resuelve',async()=>{
     preparar();let lista=[{pedidoId:PEDIDO_ID,numero:'ALERTA-FICTICIA',nombrePedido:'Ficticio',pais:'EC',tipoFlujo:'A',etapa:2,nombreEtapa:'Codificación',tipo:'ETAPA_VENCIDA',vence:'2026-01-01T00:00:00Z',nuevaFechaLlegada:null,motivo:null,asignadoA:null}];
@@ -89,11 +94,12 @@ describe('Inicio estadístico y alertas vigentes ADR-0029',()=>{
       http.get('*/api/v1/pedidos/bandeja',()=>HttpResponse.json(pagina([]))),
       http.get('*/api/v1/alertas',({request})=>{expect(new URL(request.url).searchParams.get('ambito')).toBe('MIAS');lecturas++;return HttpResponse.json(lista);}));
     const app=abrirConSesion(ana,'/bandeja');
-    expect(await screen.findByRole('button',{name:'Alertas: 1 activa'})).toBeVisible();
-    expect(await within(screen.getByRole('region',{name:/Alertas y retrasos/})).findByText('ALERTA-FICTICIA')).toBeVisible();
+    // La campana (ADR-0032) suma los avisos de etapa y las alertas; aquí no hay avisos nuevos.
+    expect(await screen.findByRole('button',{name:'Notificaciones: 0 avisos nuevos y 1 alerta activa'})).toBeVisible();
+    expect(await within(screen.getByRole('region',{name:/Retrasos y demoras/})).findByText('ALERTA-FICTICIA')).toBeVisible();
     expect(lecturas).toBe(1);lista=[];
     await app.consultas.invalidateQueries({predicate:q=>q.queryKey.includes('alertas')});
-    expect(await screen.findByRole('button',{name:'Alertas: 0 activas'})).toBeVisible();
+    expect(await screen.findByRole('button',{name:'Notificaciones: 0 avisos nuevos y 0 alertas activas'})).toBeVisible();
     expect(screen.queryByText('ALERTA-FICTICIA')).not.toBeInTheDocument();
   });
 });

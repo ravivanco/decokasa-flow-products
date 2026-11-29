@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { admin, catalogos, problema } from '@/test/apiFicticia';
@@ -80,25 +80,15 @@ describe('Refresco de carpetas de pedidos ADR-0027', () => {
     }));
     return () => lecturas;
   }
-  it('consulta pendientes cada 10 s y se detiene al quedar creada', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true }); let valor = 'PENDIENTE';
-    const lecturas = preparar(() => valor);
+  // Desde el 2026-10-27 (Richard) el detalle no muestra la carpeta del pedido: aunque esté PENDIENTE, no la consulta
+  // al abrir ni periódicamente.
+  it('una carpeta pendiente no se consulta al abrir ni cada 10 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const lecturas = preparar(() => 'PENDIENTE');
     abrirConSesion(admin, '/pedidos/' + PEDIDO_ID);
-    const region = await screen.findByRole('region', {name:'Carpeta de Drive del pedido'});
-    expect(await within(region).findByText('Pendiente', {exact:true})).toBeVisible();
-    const inicial = lecturas(); valor = 'CREADA';
-    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    await waitFor(() => expect(within(region).getByText('Creada', {exact:true})).toBeVisible());
-    expect(lecturas()).toBe(inicial + 1);
+    await screen.findByRole('button', { name: /^Ver historial/ });
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(lecturas()).toBe(inicial + 1);
-  });
-  it('sin pendientes no consulta peri?dicamente', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true }); const lecturas = preparar(() => 'CREADA');
-    abrirConSesion(admin, '/pedidos/' + PEDIDO_ID);
-    const region = await screen.findByRole('region', {name:'Carpeta de Drive del pedido'});
-    await within(region).findByText('Creada', {exact:true}); const inicial=lecturas();
-    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(lecturas()).toBe(inicial);
+    expect(lecturas()).toBe(0);
+    expect(screen.queryByRole('region', { name: 'Carpeta de Drive del pedido' })).not.toBeInTheDocument();
   });
 });

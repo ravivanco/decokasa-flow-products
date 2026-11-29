@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { admin, ana, problema } from '@/test/apiFicticia';
 import { accion, adjunto, apiPedido, definicionFlujoA, entradaDe, evento, pagina, PEDIDO_ID, pedidoDetalle, resumenDe } from '@/test/pedidosFicticios';
-import { abrirConSesion } from '@/test/renderizarApp';
+import { abrirConSesion , abrirBandejaPorEtapa, abrirHistorial } from '@/test/renderizarApp';
 import { servidor } from '@/test/servidor';
 
 const ruta=`/pedidos/${PEDIDO_ID}`;
@@ -40,7 +40,7 @@ describe('Fase 4 · permisos y requisitos vigentes',()=>{
   ('bandeja informa pendientes aplicables a %s sin inventar pedidos',async(rol,esperado)=>{
     servidor.use(http.get('*/api/v1/pedidos/bandeja',()=>HttpResponse.json({elementos:[],pagina:0,tamano:100,total:0})),
       http.get('*/api/v1/flujos/EC/A',()=>HttpResponse.json(flujoPendiente())));
-    abrirConSesion({...ana,roles:[rol]},'/bandeja');
+    await abrirBandejaPorEtapa({...ana,roles:[rol]});
     await screen.findByText('Requisitos documentales pendientes en la definición vigente');
     expect(screen.getByRole('note')).toHaveTextContent(esperado);
     expect(await screen.findByText('No tienes pedidos pendientes.')).toBeInTheDocument();
@@ -177,7 +177,8 @@ describe('Fin automático · datos del servidor',()=>{
     const d=await screen.findByRole('dialog',{name:'Confirmar y finalizar'});await app.usuario.dblClick(within(d).getByRole('button',{name:'Confirmar y finalizar'}));
     await waitFor(()=>expect(envios).toBe(1));expect(screen.queryByText('Pedido finalizado por el servidor. Fin es automático y no admite acciones manuales.')).not.toBeInTheDocument();
     await act(async()=>liberar());await screen.findAllByText('Finalizado', {exact:true});
-    expect(await screen.findByText('Sistema')).toBeInTheDocument();expect(screen.queryByRole('button',{name:/^(Aprobar|Confirmar y finalizar|Reasignar)$/})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:/^(Aprobar|Confirmar y finalizar|Reasignar)$/})).not.toBeInTheDocument();
+    expect(await within(await abrirHistorial()).findByText('Sistema')).toBeInTheDocument();
   });
 
   it('estado de bodega inactiva y llegada se conservan al releer el pedido',async()=>{
@@ -193,7 +194,7 @@ describe('Historial y bloqueos · ramas de error y datos confirmados',()=>{
     let lecturas=0;
     servidor.use(http.get('*/api/v1/pedidos/bandeja',({request})=>{if(new URL(request.url).searchParams.get('tamano')!=='100')return HttpResponse.json(pagina([]));return ++lecturas===1?problema(503,'ERROR_INTERNO','Privado ficticio'):HttpResponse.json(pagina([resumenDe(pedidoDetalle({etapaActual:8}))]));}),
       http.get('*/api/v1/flujos/EC/A',()=>HttpResponse.json(definicionFlujoA)));
-    const app=abrirConSesion({...ana,roles:['logistica']},'/bandeja');await screen.findByText('No se pudo cargar tu bandeja.');
+    const app=await abrirBandejaPorEtapa({...ana,roles:['logistica']});await screen.findByText('No se pudo cargar tu bandeja.');
     expect(screen.queryByRole('heading',{level:2,name:'A8 · Autorización de salida'})).not.toBeInTheDocument();
     await app.usuario.click(screen.getByRole('button',{name:'Reintentar'}));await screen.findByRole('heading',{level:2,name:'A8 · Autorización de salida'});
     expect(lecturas).toBe(2);expect(screen.queryByRole('button',{name:'Aprobar'})).not.toBeInTheDocument();
@@ -225,7 +226,7 @@ describe('Historial y bloqueos · ramas de error y datos confirmados',()=>{
   it('un fallo del historial permite releer sin inventar eventos',async()=>{
     const api=apiPedido(pedidoDetalle({etapaActual:10}));let lecturas=0;
     servidor.use(http.get(`${api.base}/historial`,()=>++lecturas===1?problema(503,'ERROR_INTERNO','Privado ficticio'):HttpResponse.json([])),...api.manejadores);
-    const app=abrirConSesion({...ana,roles:['consulta']},ruta);const h=await screen.findByRole('region',{name:'Historial'});
+    const app=abrirConSesion({...ana,roles:['consulta']},ruta);const h=await abrirHistorial();
     await within(h).findByText('No se pudo cargar el historial.');expect(screen.queryByText('Privado ficticio')).not.toBeInTheDocument();
     await app.usuario.click(within(h).getByRole('button',{name:'Reintentar'}));await within(h).findByText('Sin eventos todavía.');
     expect(lecturas).toBe(2);expect(within(h).queryByText('Pedido finalizado')).not.toBeInTheDocument();
@@ -239,7 +240,7 @@ describe('Historial y bloqueos · ramas de error y datos confirmados',()=>{
       evento('aa-demora','DEMORA_REPORTADA',7,{detalle:{fechaEstimadaAnterior:'2026-10-16',fechaEstimadaSolicitada:'2026-10-17',nuevaFechaEstimadaLlegada:'2026-10-19'}}),
     ];
     servidor.use(...apiPedido(pedidoDetalle({etapaActual:11,finalizado:true,bodega}),{historial:hechos}).manejadores);
-    abrirConSesion(admin,ruta);const h=await screen.findByRole('region',{name:'Historial'});await within(h).findByText(/Bodega: Destino ficticio/);
+    abrirConSesion(admin,ruta);const h=await abrirHistorial();await within(h).findByText(/Bodega: Destino ficticio/);
     const filas=within(h).getAllByRole('listitem');expect(filas).toHaveLength(4);
     ['Pedido finalizado','Etapa aprobada','Bodega asignada','Demora reportada'].forEach((texto,i)=>expect(filas[i]).toHaveTextContent(texto));
     expect(filas[0]).toHaveTextContent('Sistema');expect(filas[2]).toHaveTextContent('nombre vigente');
@@ -252,7 +253,7 @@ describe('Historial y bloqueos · ramas de error y datos confirmados',()=>{
     servidor.use(...apiPedido(pedidoDetalle({etapaActual:10,bodega}),{adjuntos:{9:[archivo]},historial:[
       evento('bodega-anterior','BODEGA_ASIGNADA',9,{detalle:{bodegaId:'00000000-0000-4000-8000-000000000098'},adjuntoIds:[archivo.id]}),
     ]}).manejadores);
-    abrirConSesion({...ana,roles:['consulta']},ruta);const h=await screen.findByRole('region',{name:'Historial'});
+    abrirConSesion({...ana,roles:['consulta']},ruta);const h=await abrirHistorial();
     await within(h).findByText('Evidencia ficticia.pdf');expect(within(h).getByText('Asignación de bodega registrada por el servidor.')).toBeInTheDocument();
     expect(within(h).queryByText(/nombre vigente/)).not.toBeInTheDocument();expect(within(h).queryByRole('link')).not.toBeInTheDocument();
   });
@@ -314,7 +315,7 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
       detalle: { asignadoAnterior: anterior, asignadoA: nueva }, rolIntervencion: 'logistica',
     })] }).manejadores);
     abrirConSesion({ ...ana, roles: ['consulta'] }, ruta);
-    const historial = await screen.findByRole('region', { name: 'Historial' });
+    const historial = await abrirHistorial();
     await within(historial).findByText(esperado);
     expect(within(historial).getByText(`${admin.nombre} · Logística`)).toBeInTheDocument();
     expect(historial).not.toHaveTextContent('persona-desconocida');
@@ -333,7 +334,7 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
       }),
     ] }).manejadores);
     abrirConSesion({ ...ana, roles: ['consulta'] }, ruta);
-    const historial = await screen.findByRole('region', { name: 'Historial' });
+    const historial = await abrirHistorial();
     await within(historial).findByText(texto);
     const filas = within(historial).getAllByRole('listitem');
     expect(filas).toHaveLength(2);
@@ -345,7 +346,8 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
     expect(filas[1]).not.toHaveTextContent('La urgencia terminó');
     if (etiqueta) expect(within(filas[1]).getByText(etiqueta)).toBeInTheDocument();
     else expect(within(filas[1]).queryByText(/Urgente|Prioritario|Normal/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // El único diálogo es el panel del historial: leerlo no abre ninguna acción.
+    expect(screen.getAllByRole('dialog')).toEqual([historial]);
   });
 
   it.each([null, undefined])('admite los metadatos opcionales %s sin inventar actor, archivos o detalles', async (ausente) => {
@@ -356,7 +358,7 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
       }),
     ] }).manejadores);
     abrirConSesion({ ...ana, roles: ['consulta'] }, ruta);
-    const historial = await screen.findByRole('region', { name: 'Historial' });
+    const historial = await abrirHistorial();
     await within(historial).findByText(ana.nombre);
     expect(within(historial).getByText('Texto recibido como dato: <script>ficticio()</script>')).toBeInTheDocument();
     expect(historial.querySelector('script')).toBeNull();
@@ -378,7 +380,7 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
         ? problema(503, 'ERROR_INTERNO', 'Detalle técnico ficticio') : HttpResponse.json([]);
     }), ...api.manejadores);
     const app = abrirConSesion({ ...ana, roles: ['consulta'] }, ruta);
-    const historial = await screen.findByRole('region', { name: 'Historial' });
+    const historial = await abrirHistorial();
     const archivos = await within(historial).findByRole('list', { name: 'Archivos del evento' });
     await waitFor(() => expect(lecturas).toBe(1));
     expect(within(archivos).getByText('Archivo')).toBeInTheDocument();
@@ -404,18 +406,18 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
         return disponible ? HttpResponse.json(flujoPendiente()) : problema(503, 'ERROR_INTERNO', 'Detalle técnico ficticio');
       }),
     );
-    const app = abrirConSesion({ ...ana, roles: ['logistica'] }, '/bandeja');
+    const app = await abrirBandejaPorEtapa({ ...ana, roles: ['logistica'] });
     await screen.findByRole('heading', { level: 2, name: 'A9 · Bodega' });
     await waitFor(() => expect(lecturasFlujo).toBe(1));
     expect(screen.queryByText('Requisitos documentales pendientes en la definición vigente')).not.toBeInTheDocument();
-    const numero = within(screen.getByRole('region', {name:'Bandeja por etapa'})).getByRole('link', { name: 'DK-EC-2026-0001' });
+    const numero = within(screen.getByRole('region', {name:'Pedidos por etapa'})).getByRole('link', { name: 'DK-EC-2026-0001' });
     disponible = true;
     await act(async () => { await app.consultas.refetchQueries({ type: 'active' }); });
     await screen.findByText('Requisitos documentales pendientes en la definición vigente');
     expect(screen.getByRole('note')).toHaveTextContent('A9 · Bodega');
     expect(screen.getByRole('note')).toHaveTextContent('A10 · Incidencias');
-    expect(within(screen.getByRole('region', {name:'Bandeja por etapa'})).getByRole('link', { name: 'DK-EC-2026-0001' })).toHaveAttribute('href', numero.getAttribute('href'));
-    expect(within(screen.getByRole('region', {name:'Bandeja por etapa'})).getAllByRole('link', { name: 'DK-EC-2026-0001' })).toHaveLength(1);
+    expect(within(screen.getByRole('region', {name:'Pedidos por etapa'})).getByRole('link', { name: 'DK-EC-2026-0001' })).toHaveAttribute('href', numero.getAttribute('href'));
+    expect(within(screen.getByRole('region', {name:'Pedidos por etapa'})).getAllByRole('link', { name: 'DK-EC-2026-0001' })).toHaveLength(1);
     expect(lecturasFlujo).toBe(2);
     expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument();
   });
@@ -452,9 +454,10 @@ describe('Pendientes activos · historial y recuperación de consultas', () => {
     await act(async () => { await app.consultas.refetchQueries({ type: 'active' }); });
     await screen.findByRole('heading', { level: 2, name: 'A10 · Incidencias' });
     expect(screen.getByText('Estado externo ficticio confirmado')).toBeInTheDocument();
-    expect(await screen.findByText('Actualización externa ficticia')).toBeInTheDocument();
     expect(screen.getByText('Documentos pendientes de definición')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^A10 .*, etapa actual$/ })).toHaveAttribute('aria-current', 'step');
     expect(screen.queryByRole('button', { name: 'Aprobar' })).not.toBeInTheDocument();
+    // El historial se pide al abrir su panel: muestra el estado releído, no el anterior.
+    expect(await within(await abrirHistorial()).findByText('Actualización externa ficticia')).toBeInTheDocument();
   });
 });

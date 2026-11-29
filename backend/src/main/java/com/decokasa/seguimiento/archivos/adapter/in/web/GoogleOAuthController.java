@@ -41,12 +41,37 @@ public class GoogleOAuthController {
      * con {@code Secure}.
      */
     private final boolean porSalida;
+    /** Inicio de DECOKASA al que se vuelve tras conectar Google (2026-11-29); vacío si la URL pública no es válida. */
+    private final String inicioDecokasa;
     private final SecureRandom azar = new SecureRandom();
 
     public GoogleOAuthController(AutorizarCuentaGoogle autorizar,
-            @Value("${decokasa.google.oauth.redirect-uri}") String retorno) {
+            @Value("${decokasa.google.oauth.redirect-uri}") String retorno,
+            @Value("${decokasa.recuperacion.url-base:}") String urlPublica) {
         this.autorizar = autorizar;
         this.porSalida = retorno.startsWith("https://");
+        this.inicioDecokasa = inicioDecokasa(urlPublica);
+    }
+
+    /**
+     * La URL pública del frontend (la misma del enlace de recuperación, nunca la cabecera Host) con {@code /inicio}.
+     * Solo https, o http en localhost para desarrollo; sin usuario, query ni fragmento. Si no es válida, vacío: se
+     * muestra la página de resultado de siempre.
+     */
+    static String inicioDecokasa(String urlPublica) {
+        if (urlPublica == null || urlPublica.isBlank()) { return ""; }
+        try {
+            java.net.URI uri = java.net.URI.create(urlPublica.strip());
+            boolean local = "http".equals(uri.getScheme()) && "localhost".equals(uri.getHost());
+            if (!("https".equals(uri.getScheme()) || local) || uri.getHost() == null || uri.getUserInfo() != null
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                return "";
+            }
+            String ruta = uri.getRawPath() == null ? "" : uri.getRawPath().replaceAll("/+$", "");
+            return uri.getScheme() + "://" + uri.getRawAuthority() + ruta + "/inicio";
+        } catch (IllegalArgumentException error) {
+            return "";
+        }
     }
 
     @PostMapping("/inicio")
@@ -87,6 +112,11 @@ public class GoogleOAuthController {
             String codigo = unico(parametros, "code");
             boolean denegado = parametros.containsKey("error");
             autorizar.completar(estado, vinculo, codigo, denegado);
+            // Conectado: vuelve directamente al Inicio de DECOKASA, que muestra el aviso (sin código ni state).
+            if (!inicioDecokasa.isEmpty()) {
+                return proteger(ResponseEntity.status(303))
+                        .header(HttpHeaders.LOCATION, inicioDecokasa + "?google=conectado").build();
+            }
             return resultado(200);
         } catch (ErrorDeDominio error) {
             int estado = error.codigo() == CodigoError.GOOGLE_NO_DISPONIBLE ? 503
@@ -137,10 +167,12 @@ public class GoogleOAuthController {
                 .header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     }
 
-    private static ResponseEntity<String> html(int estado, String titulo, String texto) {
-        // Todos los textos son constantes locales, nunca parámetros Google o mensajes de excepción.
+    private ResponseEntity<String> html(int estado, String titulo, String texto) {
+        // Todos los textos son constantes locales, nunca parámetros Google o mensajes de excepción. El enlace de vuelta
+        // sale de la configuración del servidor, ya validada en inicioDecokasa.
+        String volver = inicioDecokasa.isEmpty() ? "" : "<p><a href=\"" + inicioDecokasa + "\">Volver a DECOKASA</a></p>";
         return proteger(ResponseEntity.status(estado)).contentType(MediaType.TEXT_HTML)
                 .body("<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Conexión Google</title>"
-                        + "<h1>" + titulo + "</h1><p>" + texto + "</p></html>");
+                        + "<h1>" + titulo + "</h1><p>" + texto + "</p>" + volver + "</html>");
     }
 }

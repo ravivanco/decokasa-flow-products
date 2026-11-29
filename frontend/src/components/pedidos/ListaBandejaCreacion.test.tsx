@@ -11,7 +11,7 @@ import {
   pedidoDetalle,
   resumenDe,
 } from '@/test/pedidosFicticios';
-import { abrirConSesion } from '@/test/renderizarApp';
+import { abrirConSesion , abrirBandejaPorEtapa } from '@/test/renderizarApp';
 import { servidor } from '@/test/servidor';
 
 // Lista (P-13), búsqueda, bandeja (P-06) y creación de pedidos (flujo A, solo admin). El servidor filtra, pagina y
@@ -136,10 +136,10 @@ describe('Bandeja', () => {
       }),
     );
 
-    abrirConSesion(con(['marketing', 'asistente_compras', 'compras_china']), '/bandeja');
+    await abrirBandejaPorEtapa(con(['marketing', 'asistente_compras', 'compras_china']));
 
-    await within(await screen.findByRole('region', {name:'Bandeja por etapa'})).findByRole('link', { name: 'DK-EC-2026-0002' });
-    const titulos = within(screen.getByRole('region', {name:'Bandeja por etapa'})).getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent).filter(t=>/^A[0-9]+ ?/.test(t ?? ''));
+    await within(await screen.findByRole('region', {name:'Pedidos por etapa'})).findByRole('link', { name: 'DK-EC-2026-0002' });
+    const titulos = within(screen.getByRole('region', {name:'Pedidos por etapa'})).getAllByRole('heading', { level: 2 }).map((titulo) => titulo.textContent).filter(t=>/^A[0-9]+ ?/.test(t ?? ''));
     expect(titulos).toEqual(['A2 · Codificación', 'A3 · Revisión y aprobación', 'A4 · Análisis y gestión']);
     expect(consultas).toHaveLength(5);
   });
@@ -147,7 +147,7 @@ describe('Bandeja', () => {
   it('sin pendientes lo dice y ofrece ver todos los pedidos', async () => {
     servidor.use(flujo, http.get('*/api/v1/pedidos/bandeja', () => HttpResponse.json(pagina([], 0, 0, 100))));
 
-    abrirConSesion(con(['marketing']), '/bandeja');
+    await abrirBandejaPorEtapa(con(['marketing']));
 
     expect(await screen.findByText('No tienes pedidos pendientes.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver todos los pedidos' })).toHaveAttribute('href', '/pedidos');

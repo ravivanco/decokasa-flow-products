@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { admin, ana, problema, type UsuarioApi } from '@/test/apiFicticia';
 import { accion, apiPedido, definicionFlujoA, evento, pagina, PEDIDO_ID, pedidoDetalle, resumenDe } from '@/test/pedidosFicticios';
-import { abrirConSesion } from '@/test/renderizarApp';
+import { abrirConSesion , abrirBandejaPorEtapa, abrirHistorial } from '@/test/renderizarApp';
 import { servidor } from '@/test/servidor';
 
 // HTTP simulado, componentes/rutas/sesion/Query reales. NO acredita recorrido A1-Fin ni Google real.
@@ -28,9 +28,9 @@ describe('Fase 4.6 · pantallas conectadas',()=>{
     let lecturas=0;
     servidor.use(http.get('*/api/v1/pedidos/bandeja',()=>{lecturas++;return HttpResponse.json(pagina(datos));}),
       http.get('*/api/v1/flujos/EC/A',()=>HttpResponse.json(definicionFlujoA)));
-    abrirConSesion(usuario([...roles]),'/bandeja');
+    await abrirBandejaPorEtapa(usuario([...roles]));
     for(const etapa of etapas)expect(await screen.findByRole('heading',{level:2,name:new RegExp(`^A${etapa} ·`)})).toBeInTheDocument();
-    expect(within(screen.getByRole('region',{name:'Bandeja por etapa'})).getAllByRole('heading',{level:2}).filter(h=>/^A[0-9]+ ?/.test(h.textContent ?? ''))).toHaveLength(etapas.length);
+    expect(within(screen.getByRole('region',{name:'Pedidos por etapa'})).getAllByRole('heading',{level:2}).filter(h=>/^A[0-9]+ ?/.test(h.textContent ?? ''))).toHaveLength(etapas.length);
     expect(lecturas).toBe(5);
   });
 
@@ -62,11 +62,15 @@ describe('Fase 4.6 · pantallas conectadas',()=>{
     await app.usuario.click(within(dialogo).getByRole('button',{name:'Reportar demora'}));
     await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(cuerpo).toEqual({accion:'REPORTAR_DEMORA',etapaEsperada:7,observacion:'Demora ficticia',nuevaFechaEstimadaLlegada:'2026-10-17',adjuntoIds:[]});
-    expect(await screen.findByText(/Demora reportada · nueva llegada estimada 19\/10\/2026/)).toBeInTheDocument();
-    expect(await screen.findByText('17/10/2026')).toBeInTheDocument();
-    await waitFor(()=>expect(api.cuenta('GET','/historial')).toBeGreaterThan(lecturas));
+    // La fecha confirmada por la API se ve en la etapa y en el aviso de la demora.
+    expect((await screen.findAllByText(/Demora reportada · nueva llegada estimada 19\/10\/2026/)).length).toBeGreaterThan(0);
     expect(screen.getByRole('button',{name:/^A7 .*, etapa actual$/})).toHaveAttribute('aria-current','step');
     expect(screen.getAllByText('Plazo pendiente del cliente').length).toBeGreaterThan(0);
+    // El historial se pide al abrir su panel y ya trae el evento de la demora con la fecha solicitada.
+    const historial=await abrirHistorial();
+    await waitFor(()=>expect(api.cuenta('GET','/historial')).toBeGreaterThan(lecturas));
+    expect(await within(historial).findByText('Demora ficticia')).toBeInTheDocument();
+    expect(await within(historial).findByText('17/10/2026')).toBeInTheDocument();
   });
 
   it('llegada usa la marca de la definición y presenta solo la hora confirmada',async()=>{
@@ -130,11 +134,11 @@ describe('Fase 4.6 · pantallas conectadas',()=>{
     const api=apiPedido(fin,{historial:[evento('fin-sistema','PEDIDO_FINALIZADO',11,{usuario:null,rolIntervencion:null})]});
     servidor.use(...api.manejadores);const app=abrirConSesion(admin,ruta);
     await screen.findAllByText('Finalizado', {exact:true});
-    expect(await screen.findByText('Sistema')).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:/^(Aprobar|Confirmar|Enviar|Reasignar|Subir archivo)$/})).not.toBeInTheDocument();
     await app.usuario.click(screen.getByRole('button',{name:/^A10 /}));
     expect(await screen.findByText('Resumen ficticio enviado por servidor')).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Aprobar'})).not.toBeInTheDocument();
+    expect(await within(await abrirHistorial()).findByText('Sistema')).toBeInTheDocument();
   });
 });
 
