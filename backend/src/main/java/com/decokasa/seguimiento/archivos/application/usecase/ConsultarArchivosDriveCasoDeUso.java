@@ -6,7 +6,6 @@ import com.decokasa.seguimiento.archivos.application.port.out.*;
 import com.decokasa.seguimiento.compartido.domain.*;
 import com.decokasa.seguimiento.usuarios.application.port.in.ConsultarResponsables;
 import com.decokasa.seguimiento.usuarios.application.port.in.ResumirUsuarios;
-import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,11 +28,8 @@ public final class ConsultarArchivosDriveCasoDeUso implements ConsultarArchivosD
             throw new NoEncontrado("El archivo no existe.");
         }
         String url=copias.enlaceConfirmado(id).orElseThrow(Pendiente::new);
-        try {
-            URI uri=URI.create(url);
-            if (!"https".equals(uri.getScheme()) || !"drive.google.com".equals(uri.getHost())
-                    || uri.getUserInfo()!=null || uri.getPort()!=-1 || url.length()>2048) { throw new Pendiente(); }
-        } catch (IllegalArgumentException error) { throw new Pendiente(); }
+        // drive.google.com (PDF, imágenes) o docs.google.com (Excel y Office); ningún otro destino.
+        if (!com.decokasa.seguimiento.archivos.domain.EnlaceDrive.valido(url)) { throw new Pendiente(); }
         return url; // Nunca construir un enlace a partir de un ID reservado.
     }
     public List<AdjuntoVista> fallidos(Solicitante s,CodigoPais pais,int pagina,int tamano) {

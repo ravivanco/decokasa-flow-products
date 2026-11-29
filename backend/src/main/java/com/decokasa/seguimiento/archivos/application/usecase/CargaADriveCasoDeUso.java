@@ -165,8 +165,8 @@ public final class CargaADriveCasoDeUso implements AlmacenCargas {
         if (r.tipo().startsWith("application/vnd.google-apps.")) { fallos.add("tipo(" + r.tipo() + ")"); }
         if (r.enlace() == null || r.enlace().isBlank()) {
             fallos.add("enlace(vacio)");
-        } else if (!r.enlace().matches("https://drive\\.google\\.com/[^\\s]{1,2000}")) {
-            fallos.add("enlace(otro_formato,empieza_por_https_drive=" + r.enlace().startsWith("https://drive.google.com/") + ")");
+        } else if (!com.decokasa.seguimiento.archivos.domain.EnlaceDrive.valido(r.enlace())) {
+            fallos.add("enlace(otro_formato)");
         }
         return String.join(",", fallos);
     }

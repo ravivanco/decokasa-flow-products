@@ -349,7 +349,7 @@ public final class CopiarPendientesCasoDeUso implements ReintentarCopiasPendient
             } else if (!r.md5().isBlank()) {
                 if (!r.md5().equalsIgnoreCase(md5)) { throw fallo(Causa.METADATOS_DIVERGENTES); }
             } else { throw fallo(Causa.RESPUESTA_INVALIDA); }
-            if (r.enlace()==null || !r.enlace().matches("https://drive\\.google\\.com/[^\\s]{1,2000}")) {
+            if (!com.decokasa.seguimiento.archivos.domain.EnlaceDrive.valido(r.enlace())) {
                 throw fallo(Causa.RESPUESTA_INVALIDA);
             }
             return true;
