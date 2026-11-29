@@ -70,7 +70,7 @@ public class CopiaAdjuntoSqlRepositorio implements CopiaAdjuntoRepositorio {
     }
     @Override public boolean confirmar(UUID id, UUID propietario, String remoto, String enlace, Instant ahora) {
         validarId(remoto);
-        if (enlace == null || !enlace.matches("https://drive\\.google\\.com/[^\\s]{1,2000}")) {
+        if (!com.decokasa.seguimiento.archivos.domain.EnlaceDrive.valido(enlace)) {
             throw new IllegalArgumentException("Enlace Drive inválido");
         }
         return sql.update("""
