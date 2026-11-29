@@ -1,6 +1,7 @@
 package com.decokasa.seguimiento.asistente.application.usecase;
 
 import com.decokasa.seguimiento.asistente.application.port.out.PedidosParaAsistente.DatosPedido;
+import com.decokasa.seguimiento.asistente.application.port.out.PedidosParaAsistente.EmbarquePedido;
 import com.decokasa.seguimiento.asistente.application.port.out.PedidosParaAsistente.EtapaPedido;
 import com.decokasa.seguimiento.asistente.domain.FuenteEnviada.TramoEtapa;
 import com.decokasa.seguimiento.compartido.domain.CodigoPais;
@@ -45,6 +46,38 @@ record ContextoPedido(String texto, List<TramoEtapa> tramos) {
             agregarFecha(texto, "vence", etapa.venceEn(), zona);
             texto.append('\n');
             tramos.add(new TramoEtapa(inicio, texto.length(), etapa.numero()));
+        }
+        // ADR-0036: BL del pedido, para responder en qué BL viene y con qué otros pedidos comparte el embarque.
+        if (pedido.embarques().isEmpty()) {
+            texto.append("Embarques (BL): ninguno registrado\n");
+        } else {
+            texto.append("Embarques (BL) del pedido: ").append(pedido.embarques().size()).append('\n');
+            for (EmbarquePedido bl : pedido.embarques()) {
+                texto.append("BL ").append(bl.codigo());
+                if (bl.importadora() != null) {
+                    texto.append("; importadora ").append(bl.importadora());
+                }
+                if (bl.fechaSalida() != null) {
+                    texto.append("; salida ").append(bl.fechaSalida());
+                }
+                if (bl.llegadaEstimada() != null) {
+                    texto.append("; llegada estimada ").append(bl.llegadaEstimada());
+                }
+                if (bl.estado() != null) {
+                    texto.append("; estado ").append(bl.estado());
+                }
+                if (bl.versionPackingList() != null) {
+                    texto.append("; Packing List versión ").append(bl.versionPackingList());
+                    if (bl.nombrePackingList() != null) {
+                        texto.append(" (").append(bl.nombrePackingList()).append(')');
+                    }
+                } else {
+                    texto.append("; sin Packing List");
+                }
+                texto.append(bl.otrosPedidos().isEmpty() ? "; solo este pedido"
+                        : "; también lleva los pedidos " + String.join(", ", bl.otrosPedidos()));
+                texto.append('\n');
+            }
         }
         return new ContextoPedido(texto.toString(), tramos);
     }

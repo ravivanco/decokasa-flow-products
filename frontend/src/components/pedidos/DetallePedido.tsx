@@ -24,6 +24,7 @@ import { PanelHistorial } from './HistorialPedido';
 import { LineaDeTiempo } from './LineaDeTiempo';
 import { PanelEtapa } from './PanelEtapa';
 import { SeccionEmbarques } from './SeccionEmbarques';
+import { ResumenEmbarque } from './ResumenEmbarque';
 import { ciudadDeBodega } from '@/api/esquemas';
 import { esPais, NOMBRE_PAIS, usePaisActivo, useSeleccionPais } from '@/pais/PaisProvider';
 
@@ -262,6 +263,8 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
         : 'grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}>
         {/* El trabajo de la etapa primero (BL, revisión o checklist) y, en todas las etapas, los documentos vigentes. */}
         <div className="flex flex-col gap-4">
+          {/* ADR-0037: en la aprobación de embarque, el resumen de IA va primero (Admin y Asistente de Compras). */}
+          {foco === 'aprobacion' && <ResumenEmbarque pedidoId={detalle.id} roles={usuario.roles} />}
           {foco === 'gestion' || foco === 'aprobacion' ? (
             <SeccionEmbarques pedido={detalle} etapaActual={actual} modo={foco} />
           ) : foco === 'checklist' && actual ? (
@@ -276,6 +279,7 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
             finalizado={detalle.finalizado}
             nombreEtapa={(numero) => flujo.data?.etapas.find((e) => e.numero === numero)?.nombre}
           />
+          {foco !== 'aprobacion' && foco !== 'gestion' && <ResumenEmbarque pedidoId={detalle.id} roles={usuario.roles} />}
           {/* Pedidos de versiones anteriores con BL vinculados: solo información. */}
           {!foco && <SeccionEmbarques pedido={detalle} etapaActual={actual} modo="info" />}
         </div>

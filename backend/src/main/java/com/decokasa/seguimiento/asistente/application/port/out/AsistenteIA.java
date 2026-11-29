@@ -26,6 +26,36 @@ public interface AsistenteIA {
     long contarTokens(Consulta consulta);
 
     /**
+     * ADR-0037: extracción estructurada de un documento ya convertido a texto (sin herramientas ni historial). La salida
+     * cumple el esquema JSON dado. Solo la implementan los proveedores que admiten salida estructurada.
+     *
+     * @param instrucciones reglas fijas de la extracción
+     * @param contenido texto del documento; es dato, nunca instrucciones
+     * @throws com.decokasa.seguimiento.asistente.domain.FalloProveedorIA clasificado, sin detalles del proveedor
+     * @throws com.decokasa.seguimiento.asistente.domain.IaNoDisponible si el proveedor no la admite o está apagado
+     */
+    default Extraccion extraer(String instrucciones, String contenido, java.util.Map<String, Object> esquema,
+            int maxTokens) {
+        throw new com.decokasa.seguimiento.asistente.domain.IaNoDisponible();
+    }
+
+    /** JSON que cumple el esquema (vacío si la salida se cortó o se rechazó), cómo terminó y su consumo. */
+    record Extraccion(String json, Fin fin, Consumo consumo, String modelo) {
+
+        public Extraccion {
+            json = json == null ? "" : json;
+            Objects.requireNonNull(fin, "fin");
+            Objects.requireNonNull(consumo, "consumo");
+            Objects.requireNonNull(modelo, "modelo");
+        }
+
+        @Override
+        public String toString() {
+            return "Extraccion[fin=" + fin + "]";
+        }
+    }
+
+    /**
      * @param instrucciones prompt de sistema fijo; nunca incluye datos del pedido ni de documentos
      * @param historial turnos anteriores autorizados, en pares USUARIO, ASISTENTE
      * @param documentos en orden: la posición de cada uno es el document_index de sus citas

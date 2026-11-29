@@ -266,23 +266,32 @@ public final class PreguntarCasoDeUso implements Preguntar {
 
     /**
      * Por etapa, solo los archivos que la persona puede descargar hoy (P-17); de los demás no se dice nada. Fuera del
-     * piloto ficticio no se envía ningún documento (F7-D6 pendiente).
+     * piloto ficticio solo se envían PDF reales si el cliente lo autorizó (ADR-0036, IA_DOCUMENTOS_REALES_AUTORIZADOS).
      */
     private Elegibles elegibles(Solicitante solicitante, DatosPedido pedido) {
         List<Pdf> pdfs = new ArrayList<>();
         List<DocumentoExcluido> excluidos = new ArrayList<>();
         long bytes = 0;
         for (EtapaPedido etapa : pedido.etapas()) {
-            if (!pedidos.puedeDescargarEtapa(solicitante, pedido.id(), etapa.numero())) {
+            // Con documentos reales, la regla del cliente (2026-11-15): quien ve el pedido abre todo lo no confidencial;
+            // la lista y la lectura de archivos ya excluyen los confidenciales sin acceso (V37).
+            if (!configuracion.documentosReales()
+                    && !pedidos.puedeDescargarEtapa(solicitante, pedido.id(), etapa.numero())) {
                 continue;
             }
             for (DocumentoPedido documento : documentos.deEtapa(solicitante, pedido.id(), etapa.numero())) {
                 DocumentoExcluido.Motivo motivo = null;
                 ManifiestoPiloto.Entrada entrada = null;
-                if (!configuracion.pilotoFicticio()) {
+                boolean real = configuracion.documentosReales();
+                if (!configuracion.pilotoFicticio() && !real) {
                     motivo = DocumentoExcluido.Motivo.NO_AUTORIZADO_PILOTO;
                 } else if (!TIPO_PDF.equals(documento.tipoDetectado())) {
                     motivo = DocumentoExcluido.Motivo.FORMATO_NO_ADMITIDO;
+                } else if (real) {
+                    if (documento.tamanoBytes() > configuracion.limiteBytesDocumento()
+                            || bytes + documento.tamanoBytes() > ConfiguracionAsistente.LIMITE_BYTES_MAXIMO) {
+                        motivo = DocumentoExcluido.Motivo.CONTEXTO_EXCEDIDO;
+                    }
                 } else {
                     entrada = manifiesto.porSha256(documento.sha256()).orElse(null);
                     if (entrada == null) {
@@ -301,6 +310,13 @@ public final class PreguntarCasoDeUso implements Preguntar {
                     contenido = documentos.leer(solicitante, documento.id(), configuracion.limiteBytesDocumento());
                 } catch (SinPermiso | NoEncontrado | ArchivoNoDisponible noLegible) {
                     // Permiso perdido entre la lista y la lectura, o archivo dañado: no se envía ni se nombra.
+                    continue;
+                }
+                if (real) {
+                    // ADR-0036: documento real autorizado por el cliente; lo que se envía es lo que la persona puede abrir
+                    // hoy (P-13/P-17 y confidenciales V37, aplicados por los puertos de archivos).
+                    bytes += contenido.length;
+                    pdfs.add(new Pdf(documento, contenido, PaginasPdf.contar(contenido)));
                     continue;
                 }
                 // F7-D3: se compara la huella de lo que de verdad se enviaría con la del manifiesto revisado.

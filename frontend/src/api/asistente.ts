@@ -69,7 +69,8 @@ const esquemaPaginaConversaciones = z.object({
 
 // F7-D4: roles que dan acceso. Solo decide si se muestra el acceso; el servidor vuelve a comprobarlo con los roles
 // vigentes en la base.
-export const ROLES_ASISTENTE = ['admin', 'asistente_compras', 'marketing', 'compras_china', 'logistica'] as const;
+// ADR-0036 (cliente, 2026-11-22): solo Admin, Compras China y Asistente de Compras.
+export const ROLES_ASISTENTE = ['admin', 'asistente_compras', 'compras_china'] as const;
 export function puedeUsarAsistente(roles: readonly string[]): boolean {
   return roles.some((rol) => (ROLES_ASISTENTE as readonly string[]).includes(rol));
 }
