@@ -43,11 +43,11 @@ public class EmbarquesController {
     }
 
     public record SolicitudBl(@NotBlank @Size(max = 200) String codigo, LocalDate fechaSalida,
-            LocalDate llegadaEstimada, @Size(max = 20) String importadora) {
+            LocalDate llegadaEstimada, @Size(max = 100) String importadora) {
     }
 
     public record CambioBl(@NotNull Long version, LocalDate fechaSalida, LocalDate llegadaEstimada,
-            @Size(max = 20) String llegadaOrigen, @Size(max = 20) String importadora) {
+            @Size(max = 20) String llegadaOrigen, @Size(max = 100) String importadora) {
     }
 
     public record SolicitudPackingList(@NotNull UUID adjuntoId) {

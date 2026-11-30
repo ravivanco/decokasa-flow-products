@@ -70,7 +70,7 @@ export function BuscarPorBl() {
             <div className="flex gap-1"><dt className="text-muted-foreground">Llegada estimada</dt>
               <dd className="tabular-nums font-medium">{resultado.llegadaEstimada ? formatearFecha(resultado.llegadaEstimada) : 'Por definir'}</dd></div>
             {resultado.importadora && (
-              <div className="flex gap-1"><dt className="text-muted-foreground">Importadora</dt><dd>{resultado.importadora}</dd></div>
+              <div className="flex gap-1"><dt className="text-muted-foreground">Proveedor</dt><dd>{resultado.importadora}</dd></div>
             )}
           </dl>
           {resultado.pedidos.length === 0 ? (

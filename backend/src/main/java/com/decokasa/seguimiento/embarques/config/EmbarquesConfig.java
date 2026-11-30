@@ -29,14 +29,34 @@ public class EmbarquesConfig {
         return new EnviosDeEmbarqueCasoDeUso(repositorio, publicador);
     }
 
+    /** Proveedores del BL (V44, 2026-11-29): cada operación en su transacción. */
+    @Bean
+    com.decokasa.seguimiento.embarques.application.port.in.GestionarProveedores gestionarProveedores(
+            PlatformTransactionManager gestor,
+            com.decokasa.seguimiento.embarques.application.port.out.ProveedoresRepositorio repositorio,
+            com.decokasa.seguimiento.usuarios.application.port.in.ConsultarResponsables usuarios, Reloj reloj) {
+        TransactionTemplate tx = new TransactionTemplate(gestor);
+        var caso = new com.decokasa.seguimiento.embarques.application.usecase.ProveedoresCasoDeUso(repositorio, usuarios, reloj);
+        return new com.decokasa.seguimiento.embarques.application.port.in.GestionarProveedores() {
+            @Override public java.util.List<Proveedor> listar(Solicitante s) { return tx.execute(e -> caso.listar(s)); }
+            @Override public Proveedor crear(Solicitante s, String nombre) { return tx.execute(e -> caso.crear(s, nombre)); }
+            @Override public Proveedor renombrar(Solicitante s, UUID id, String nombre) {
+                return tx.execute(e -> caso.renombrar(s, id, nombre));
+            }
+            @Override public void eliminar(Solicitante s, UUID id) { tx.executeWithoutResult(e -> caso.eliminar(s, id)); }
+        };
+    }
+
     @Bean
     GestionarEmbarques gestionarEmbarques(PlatformTransactionManager gestor, EmbarquesRepositorio repositorio,
             PedidosParaEmbarques pedidos, PublicadorEventos publicador, DescargarArchivo descargas, Reloj reloj,
-            com.decokasa.seguimiento.archivos.application.port.in.AccesoConfidencial confidencial) {
+            com.decokasa.seguimiento.archivos.application.port.in.AccesoConfidencial confidencial,
+            com.decokasa.seguimiento.embarques.application.port.out.ProveedoresRepositorio proveedores) {
         TransactionTemplate tx = new TransactionTemplate(gestor);
         TransactionTemplate lectura = new TransactionTemplate(gestor);
         lectura.setReadOnly(true);
-        GestionarEmbarques caso = new GestionarEmbarquesCasoDeUso(repositorio, pedidos, publicador, descargas, reloj);
+        GestionarEmbarques caso = new GestionarEmbarquesCasoDeUso(repositorio, pedidos, publicador, descargas, reloj,
+                proveedores);
         return new GestionarEmbarques() {
             @Override public Vista consultar(Solicitante s, UUID pedidoId) {
                 return lectura.execute(e -> caso.consultar(s, pedidoId));

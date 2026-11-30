@@ -40,5 +40,10 @@ describe('Llegada prevista del BL', () => {
     expect(within(tarjeta).queryByLabelText('Llegada estimada')).not.toBeInTheDocument();
     await waitFor(() => expect(within(tarjeta).getByTestId(`llegada-${bl.id}`)).toHaveTextContent('11/01/2027'));
     expect(within(tarjeta).getByText(/Salida \+ 35 días; si cae en fin de semana, el lunes/)).toBeInTheDocument();
+    // V44: «Importadora» pasa a «Proveedor», con la lista que mantiene la admin.
+    const proveedor = within(tarjeta).getByLabelText('Proveedor');
+    await waitFor(() => expect(within(proveedor).getAllByRole('option').map((o) => o.textContent))
+      .toEqual(['Elige el proveedor', 'DECOKASA', 'Latinoamérica']));
+    expect(proveedor).toHaveValue('DECOKASA');
   });
 });

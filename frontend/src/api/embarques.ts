@@ -41,7 +41,7 @@ const esquemaBl = z.object({
   enAprobacionEn: z.array(z.string()),
   revisionPendiente: z.boolean(),
   aprobadoEnVersion: z.number().int().nullable(),
-  importadora: z.enum(['DECOKASA', 'LATINOAMERICA']).nullish(),
+  importadora: z.string().nullish(),
 });
 export type Bl = z.infer<typeof esquemaBl>;
 
@@ -231,13 +231,12 @@ export function useMutacionesEmbarques(pedidoId: string) {
   };
 }
 
-/** Importadoras que se eligen en Gestión de embarques (pedido del cliente, 2026-11-14). */
-export const IMPORTADORAS = [
-  { valor: 'DECOKASA', nombre: 'DECOKASA' },
-  { valor: 'LATINOAMERICA', nombre: 'Latinoamérica' },
-] as const;
-export const nombreImportadora = (valor: string | null | undefined) =>
-  IMPORTADORAS.find((importadora) => importadora.valor === valor)?.nombre ?? 'Sin elegir';
+/**
+ * Nombre del proveedor de un BL (V44, 2026-11-29; antes «Importadora»). El BL guarda el nombre; las fotos de envíos
+ * anteriores pueden traer el código antiguo LATINOAMERICA.
+ */
+export const nombreProveedor = (valor: string | null | undefined) =>
+  !valor ? 'Sin elegir' : valor === 'LATINOAMERICA' ? 'Latinoamérica' : valor;
 
 /** Tipo visible según la extensión; lo demás se descarga. */
 export function tipoVisible(nombre: string): 'application/pdf' | 'image/png' | 'image/jpeg' | null {

@@ -13,6 +13,7 @@ import com.decokasa.seguimiento.compartido.domain.eventos.EventoEmbarque;
 import com.decokasa.seguimiento.compartido.domain.eventos.Interviniente;
 import com.decokasa.seguimiento.embarques.application.port.in.GestionarEmbarques;
 import com.decokasa.seguimiento.embarques.application.port.out.EmbarquesRepositorio;
+import com.decokasa.seguimiento.embarques.application.port.out.ProveedoresRepositorio;
 import com.decokasa.seguimiento.embarques.application.port.out.PedidosParaEmbarques;
 import com.decokasa.seguimiento.embarques.domain.CodigoBl;
 import com.decokasa.seguimiento.embarques.domain.LlegadaEstimada;
@@ -38,14 +39,16 @@ public final class GestionarEmbarquesCasoDeUso implements GestionarEmbarques {
     private final PublicadorEventos publicador;
     private final DescargarArchivo descargas;
     private final Reloj reloj;
+    private final ProveedoresRepositorio proveedores;
 
     public GestionarEmbarquesCasoDeUso(EmbarquesRepositorio repositorio, PedidosParaEmbarques pedidos,
-            PublicadorEventos publicador, DescargarArchivo descargas, Reloj reloj) {
+            PublicadorEventos publicador, DescargarArchivo descargas, Reloj reloj, ProveedoresRepositorio proveedores) {
         this.repositorio = repositorio;
         this.pedidos = pedidos;
         this.publicador = publicador;
         this.descargas = descargas;
         this.reloj = reloj;
+        this.proveedores = proveedores;
     }
 
     @Override
@@ -84,8 +87,10 @@ public final class GestionarEmbarquesCasoDeUso implements GestionarEmbarques {
         LlegadaEstimada llegada = LlegadaEstimada.resolver(cambio.fechaSalida(), cambio.llegadaEstimada(), origen,
                 gestion.pedido().transitoDias());
         Instant ahora = reloj.ahora();
-        if (!repositorio.actualizarBl(blId, cambio.version(), cambio.fechaSalida(), llegada,
-                importadora(cambio.importadora()), ahora)) {
+        // El proveedor que ya tenía el BL se conserva aunque se haya eliminado de la lista después (V44).
+        String proveedor = cambio.importadora() != null && cambio.importadora().strip().equals(bl.importadora())
+                ? bl.importadora() : importadora(cambio.importadora());
+        if (!repositorio.actualizarBl(blId, cambio.version(), cambio.fechaSalida(), llegada, proveedor, ahora)) {
             throw new VersionDesactualizada("Otra persona cambió este BL. Vuelve a cargarlo.");
         }
         registrarEnPedidos(blId, gestion.actor(), ahora, "BL " + bl.codigo() + ": salida " + cambio.fechaSalida()
@@ -244,16 +249,17 @@ public final class GestionarEmbarquesCasoDeUso implements GestionarEmbarques {
                 repositorio.blsDelPedido(id, pedido.etapaAprueba()), repositorio.enviosDelPedido(id));
     }
 
-    /** Importadora del BL (pedido del cliente, 2026-11-14): DECOKASA o Latinoamérica; vacía hasta elegirla. */
-    private static String importadora(String valor) {
+    /**
+     * Proveedor del BL (V44, 2026-11-29; antes «Importadora», fija en DECOKASA o Latinoamérica): uno de la lista que
+     * mantiene la admin, guardado con su nombre; vacío hasta elegirlo. El código antiguo LATINOAMERICA sigue valiendo.
+     */
+    private String importadora(String valor) {
         if (valor == null || valor.isBlank()) {
             return null;
         }
-        String limpio = valor.strip().toUpperCase(java.util.Locale.ROOT);
-        if (!limpio.equals("DECOKASA") && !limpio.equals("LATINOAMERICA")) {
-            throw new DatoInvalido("importadora", "Elige DECOKASA o Latinoamérica.");
-        }
-        return limpio;
+        String limpio = valor.strip().equals("LATINOAMERICA") ? "Latinoamérica" : valor.strip();
+        return proveedores.activoPorNombre(limpio).map(ProveedoresRepositorio.Proveedor::nombre)
+                .orElseThrow(() -> new DatoInvalido("importadora", "Elige un proveedor de la lista."));
     }
 
     private static LlegadaEstimada.Origen origen(String valor) {
