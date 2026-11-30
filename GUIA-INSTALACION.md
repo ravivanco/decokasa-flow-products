@@ -166,20 +166,59 @@ El nombre de la base está en la configuración privada de `.decokasa`. Las migr
 
 ## 8. Despliegue a producción
 
-### Historial de destinos
-1. **Render Free + Supabase + Vercel** (octubre de 2026): backend en Render, base y almacenamiento en Supabase, frontend en Vercel (`frontend/vercel.json`). Render Free duerme a los 15 minutos y no tiene disco.
-2. **Servidor VPS (Contabo), actual:** Docker Compose en el servidor, que descarga el código de GitHub.
+### Dónde corre
 
-### Pasos para publicar una versión (servidor actual)
-1. En la PC: commit, push y PR hacia `develop`; merge.
-2. En el servidor (por SSH), **antes de nada, respaldar la base**:
+Todo está en un **servidor VPS de Contabo** con Docker Compose (comprobado el 2026-11-29). Render, Supabase y Vercel, usados en octubre de 2026, quedaron retirados: el código ya no tiene su configuración y la tabla de Supabase se eliminó en V45.
+
+| Qué | Dónde |
+|---|---|
+| Carpeta del proyecto | `/opt/decoweb` (clon de GitHub en la rama `main`) |
+| Contenedores | `decokasa-postgres`, `decokasa-backend`, `decokasa-frontend` (todos solo en `127.0.0.1`) |
+| HTTPS | **Caddy** en el servidor (`/etc/caddy/Caddyfile`), que reenvía el dominio a `127.0.0.1:3000`; el certificado es automático |
+| Secretos | `/opt/decoweb/.env` (no está en GitHub). `docker-compose.override.yml` hace que el backend reciba todas sus variables |
+| Cambio local del servidor | `docker-compose.yml` publica el frontend en `127.0.0.1:3000` (no en `3000`), para que solo entre por Caddy. Por eso se actualiza con `--autostash` |
+| Respaldos | `/root/respaldo-*.dump`, hechos a mano antes de cada publicación (todavía no hay respaldo automático ni copia fuera del servidor) |
+
+### Acceso por SSH
+
+Cada PC tiene su propia llave. Una vez por PC:
+
+```powershell
+ssh-keygen -t ed25519 -N '""'      # sin frase
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh root@<IP> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+```
+
+y en `~/.ssh/config`:
+
+```
+Host decokasa
+  HostName <IP>
+  User root
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+Desde ahí basta con `ssh decokasa`. La IP está en el panel de Contabo; no se escribe en el repositorio.
+
+### Pasos para publicar una versión
+
+No existe `actualizar.sh`: se publica con estos pasos.
+
+1. En la PC: commit y push de una rama; PR hacia `develop` y, después, de `develop` hacia `main`.
+2. En el servidor, **antes de nada, respaldar la base**:
    ```bash
-   docker compose exec postgres pg_dump -U <usuario> -Fc <base> > respaldo-$(date +%F).dump
+   ssh decokasa
+   cd /opt/decoweb
+   docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > /root/respaldo-$(date +%F-%H%M).dump
+   ls -lh /root/respaldo-*.dump | tail -1     # debe pesar más de 0
    ```
-3. Si hay variables nuevas, agregarlas al `.env` del servidor sin que queden en el historial de la terminal (`read -s`).
-4. Ejecutar el script de actualización del servidor (`./actualizar.sh`): baja el código, reconstruye y reinicia los contenedores.
-5. Revisar el log: `docker compose logs -f backend` → debe mostrar la versión del esquema esperada (por ejemplo `v41`) y `Started`.
-6. En la web: si la versión trae IA, validar la tarifa y activar (§7).
+3. Si la versión trae variables nuevas, agregarlas al `.env` sin que queden en el historial (`read -s`).
+4. Bajar el código y reconstruir:
+   ```bash
+   git fetch origin && git pull --autostash origin main
+   DECOKASA_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build --wait
+   ```
+5. Revisar: `docker compose ps` (los tres `healthy`), `docker compose logs --tail 80 backend` (migraciones sin error y `Started`) y `https://<dominio>/api/v1/salud`, que muestra el commit publicado.
+6. En la web, **Ctrl + F5**. Si la versión trae IA, validar la tarifa y activar (§7).
 
 ### Vista previa para el cliente sin desplegar (túnel temporal)
 ```powershell
