@@ -26,7 +26,8 @@ const TAMANO_MAXIMO = 100 * 1024 * 1024;
  * responde 415 TIPO_ARCHIVO_NO_ACEPTADO si no corresponde.
  */
 const FORMATOS_ACEPTADOS = '.pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png';
-const EXTENSIONES_ACEPTADAS = FORMATOS_ACEPTADOS.split(',');
+// V42 (2026-11-29): en las etapas que los admiten (Codificación) también ZIP y RAR. El servidor vuelve a decidirlo.
+const FORMATOS_CON_COMPRIMIDOS = `${FORMATOS_ACEPTADOS},.zip,.rar`;
 const OTRO = '__otro__';
 
 interface Props {
@@ -38,9 +39,11 @@ interface Props {
   puedeDescargar: boolean;
   /** Tipos de documento que piden las acciones de la etapa, para elegir al subir. */
   tiposSugeridos: string[];
+  /** La etapa admite ZIP y RAR (definición del flujo, V42). */
+  admiteComprimidos?: boolean;
 }
 
-export function ArchivosEtapa({ pedidoId, etapa, puedeSubir, puedeDescargar, tiposSugeridos }: Props) {
+export function ArchivosEtapa({ pedidoId, etapa, puedeSubir, puedeDescargar, tiposSugeridos, admiteComprimidos = false }: Props) {
   const adjuntos = useAdjuntosDeEtapa(pedidoId, etapa.numero);
   const descargar = useDescargarArchivo();
   const abridor = useAbridorDocumentos();
@@ -124,6 +127,7 @@ export function ArchivosEtapa({ pedidoId, etapa, puedeSubir, puedeDescargar, tip
           etapa={etapa.numero}
           entradaId={etapa.entradaId}
           tiposSugeridos={tiposSugeridos}
+          admiteComprimidos={admiteComprimidos}
         />
       )}
       {abridor.elemento}
@@ -224,12 +228,19 @@ function FormularioSubida({
   etapa,
   entradaId,
   tiposSugeridos,
+  admiteComprimidos,
 }: {
   pedidoId: string;
   etapa: number;
   entradaId: string;
   tiposSugeridos: string[];
+  admiteComprimidos: boolean;
 }) {
+  const formatos = admiteComprimidos ? FORMATOS_CON_COMPRIMIDOS : FORMATOS_ACEPTADOS;
+  const extensiones = formatos.split(',');
+  const descripcionFormatos = admiteComprimidos
+    ? 'PDF, Excel (.xlsx o .xls), CSV, JPG, PNG, ZIP o RAR'
+    : 'PDF, Excel (.xlsx o .xls), CSV, JPG o PNG';
   const subir = useCargaArchivo();
   const control = useRef<AbortController | null>(null);
   const [progreso, setProgreso] = useState<ProgresoCarga | null>(null);
@@ -258,8 +269,10 @@ function FormularioSubida({
       return;
     }
     const nombre = elegido?.name.toLowerCase() ?? '';
-    if (elegido && !EXTENSIONES_ACEPTADAS.some((extension) => nombre.endsWith(extension))) {
-      setError('Formato no admitido. Sube un PDF, un Excel (.xlsx o .xls), un CSV o una imagen JPG o PNG.');
+    if (elegido && !extensiones.some((extension) => nombre.endsWith(extension))) {
+      setError(admiteComprimidos
+        ? 'Formato no admitido. Sube un PDF, un Excel (.xlsx o .xls), un CSV, una imagen JPG o PNG, o un ZIP o RAR.'
+        : 'Formato no admitido. Sube un PDF, un Excel (.xlsx o .xls), un CSV o una imagen JPG o PNG.');
       setArchivo(null);
       return;
     }
@@ -354,14 +367,14 @@ function FormularioSubida({
             id={`${ids}-archivo`}
             ref={entrada}
             type="file"
-            accept={FORMATOS_ACEPTADOS}
+            accept={formatos}
             disabled={subir.isPending}
             onChange={(evento) => elegir(evento.target.files)}
             className="cursor-pointer py-1.5"
             aria-describedby={`${ids}-ayuda`}
           />
           <FieldDescription id={`${ids}-ayuda`}>
-            PDF, Excel (.xlsx o .xls), CSV, JPG o PNG, hasta 100 MiB.
+            {descripcionFormatos}, hasta 100 MiB.
           </FieldDescription>
         </Field>
       </FieldGroup>

@@ -19,19 +19,51 @@ public enum FormatoArchivo {
     CSV("text/csv", Set.of("csv"), Set.of("text/csv", "text/plain", "application/csv", "text/comma-separated-values",
             "application/vnd.ms-excel", "text/x-csv", "application/x-csv")),
     JPEG("image/jpeg", Set.of("jpg", "jpeg"), Set.of("image/jpeg", "image/pjpeg", "image/jpg")),
-    PNG("image/png", Set.of("png"), Set.of("image/png", "image/x-png"));
+    PNG("image/png", Set.of("png"), Set.of("image/png", "image/x-png")),
+    // V42 (2026-11-29): comprimidos, solo en las etapas que los admiten (Codificación). Se guardan tal cual.
+    ZIP("application/zip", Set.of("zip"), Set.of("application/zip", "application/x-zip-compressed",
+            "application/x-zip", "multipart/x-zip"), true),
+    RAR("application/vnd.rar", Set.of("rar"), Set.of("application/vnd.rar", "application/x-rar-compressed",
+            "application/x-rar"), true);
 
     /** Para el atributo {@code accept} del navegador y los mensajes. */
     public static final String EXTENSIONES = ".pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png";
+    /** Las de siempre más ZIP y RAR, en las etapas que admiten comprimidos (V42). */
+    public static final String EXTENSIONES_CON_COMPRIMIDOS = EXTENSIONES + ",.zip,.rar";
 
     private final String mime;
     private final Set<String> extensiones;
     private final Set<String> tiposDeclarados;
+    private final boolean comprimido;
 
     FormatoArchivo(String mime, Set<String> extensiones, Set<String> tiposDeclarados) {
+        this(mime, extensiones, tiposDeclarados, false);
+    }
+
+    FormatoArchivo(String mime, Set<String> extensiones, Set<String> tiposDeclarados, boolean comprimido) {
         this.mime = mime;
         this.extensiones = extensiones;
         this.tiposDeclarados = tiposDeclarados;
+        this.comprimido = comprimido;
+    }
+
+    /** ZIP o RAR: solo se aceptan en etapas que admiten comprimidos (V42). */
+    public boolean comprimido() {
+        return comprimido;
+    }
+
+    /**
+     * Formato según el nombre, comprobando que la etapa lo admita: los comprimidos solo donde la definición del flujo lo
+     * dice (Codificación, V42).
+     *
+     * @throws TipoArchivoNoAceptado si el formato no se admite o es comprimido y la etapa no los acepta
+     */
+    public static FormatoArchivo desdeNombre(String nombreOriginal, boolean admiteComprimidos) {
+        FormatoArchivo formato = buscar(nombreOriginal);
+        if (formato.comprimido && !admiteComprimidos) {
+            throw new TipoArchivoNoAceptado();
+        }
+        return formato;
     }
 
     /** Tipo MIME canónico que se guarda (adjunto.tipo_detectado) y se usa al copiar a Drive. */
@@ -40,11 +72,16 @@ public enum FormatoArchivo {
     }
 
     /**
-     * Formato según la extensión del nombre original, sin distinguir mayúsculas.
+     * Formato según la extensión del nombre original, sin distinguir mayúsculas. Sin indicación de la etapa, los
+     * comprimidos (ZIP y RAR) no se admiten: solo {@link #desdeNombre(String, boolean)} los acepta (V42).
      *
      * @throws TipoArchivoNoAceptado si no tiene extensión o no es una de las admitidas
      */
     public static FormatoArchivo desdeNombre(String nombreOriginal) {
+        return desdeNombre(nombreOriginal, false);
+    }
+
+    private static FormatoArchivo buscar(String nombreOriginal) {
         // Sin recortar a 255 caracteres (Adjunto.limpiarNombre): un nombre largo no debe perder su extensión.
         String nombre = nombreOriginal == null ? "" : nombreOriginal;
         nombre = nombre.substring(Math.max(nombre.lastIndexOf('/'), nombre.lastIndexOf('\\')) + 1).strip();

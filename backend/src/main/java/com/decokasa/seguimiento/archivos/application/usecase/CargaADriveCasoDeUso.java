@@ -215,7 +215,7 @@ public final class CargaADriveCasoDeUso implements AlmacenCargas {
 
     private static AlmacenArchivos.Copia copia(CargaArchivo carga, SesionCargaDrive.Estado estado) {
         return new AlmacenArchivos.Copia(estado.driveId(), carga.adjuntoReservadoId(), carga.pedidoId(),
-                carga.entradaId(), carga.nombre(), FormatoArchivo.desdeNombre(carga.nombre()).mime(),
+                carga.entradaId(), carga.nombre(), FormatoArchivo.desdeNombre(carga.nombre(), true).mime(),
                 carga.tamanoBytes(), estado.carpetaId());
     }
 

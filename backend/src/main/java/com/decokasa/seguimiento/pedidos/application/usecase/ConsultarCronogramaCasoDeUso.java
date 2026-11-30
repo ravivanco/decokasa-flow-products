@@ -4,6 +4,7 @@ import com.decokasa.seguimiento.compartido.application.port.out.PublicadorEvento
 import com.decokasa.seguimiento.compartido.application.port.out.Reloj;
 import com.decokasa.seguimiento.compartido.domain.NoEncontrado;
 import com.decokasa.seguimiento.compartido.domain.Solicitante;
+import com.decokasa.seguimiento.embarques.application.port.in.EnviosDeEmbarque;
 import com.decokasa.seguimiento.flujos.application.port.in.ConsultarDefinicionFlujo;
 import com.decokasa.seguimiento.pedidos.application.port.in.ConsultarCronograma;
 import com.decokasa.seguimiento.pedidos.application.port.out.ConsultaDePedidos;
@@ -27,15 +28,24 @@ public final class ConsultarCronogramaCasoDeUso implements ConsultarCronograma {
     private final CalcularCronograma cronogramas;
     private final ApoyoPedidos apoyo;
     private final Reloj reloj;
+    private final EnviosDeEmbarque embarques;
 
     public ConsultarCronogramaCasoDeUso(ConsultaDePedidos consultas, ConsultarDefinicionFlujo flujos,
             CalcularCronograma cronogramas, ConsultarResponsables responsables, CalcularVencimiento vencimientos,
             PublicadorEventos publicador, Reloj reloj) {
+        this(consultas, flujos, cronogramas, responsables, vencimientos, publicador, reloj, EnviosDeEmbarque.SIN_EMBARQUES);
+    }
+
+    /** @param embarques llegada prevista según los BL del pedido (2026-11-29), para recalcular el cronograma */
+    public ConsultarCronogramaCasoDeUso(ConsultaDePedidos consultas, ConsultarDefinicionFlujo flujos,
+            CalcularCronograma cronogramas, ConsultarResponsables responsables, CalcularVencimiento vencimientos,
+            PublicadorEventos publicador, Reloj reloj, EnviosDeEmbarque embarques) {
         this.consultas = consultas;
         this.flujos = flujos;
         this.cronogramas = cronogramas;
         this.apoyo = new ApoyoPedidos(responsables, vencimientos, publicador);
         this.reloj = reloj;
+        this.embarques = embarques;
     }
 
     @Override
@@ -44,7 +54,9 @@ public final class ConsultarCronogramaCasoDeUso implements ConsultarCronograma {
         Pedido pedido = consultas.porId(pedidoId).orElseThrow(() -> new NoEncontrado("El pedido no existe."));
         apoyo.exigirPais(actor, pedido);
         // Fase 7: el calendario del país del pedido.
+        // 2026-11-29: al guardar la salida de los BL, su llegada recalcula la llegada estimada del cronograma.
         return cronogramas.paraPais(pedido.pais())
-                .calcular(DatosDeCronograma.de(pedido, flujos.porId(pedido.flujoId()), reloj.ahora()));
+                .calcular(DatosDeCronograma.de(pedido, flujos.porId(pedido.flujoId()), reloj.ahora(),
+                        embarques.llegadaPrevistaDeBls(pedido.id()).orElse(null)));
     }
 }

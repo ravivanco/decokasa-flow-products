@@ -31,7 +31,16 @@ public interface DescribirFlujo {
      */
     record Etapa(int numero, String nombre, CodigoRol rolResponsable, PlazoDeEtapa plazo, Integer revisaEtapa,
             boolean automatica, boolean registraLlegada, List<Accion> acciones, Integer faseNumero, String faseNombre,
-            boolean gestionaEmbarques, boolean apruebaEmbarques, boolean checklistDocumentos) {
+            boolean gestionaEmbarques, boolean apruebaEmbarques, boolean checklistDocumentos,
+            boolean admiteComprimidos) {
+
+        /** Sin comprimidos (anteriores a V42). */
+        public Etapa(int numero, String nombre, CodigoRol rolResponsable, PlazoDeEtapa plazo, Integer revisaEtapa,
+                boolean automatica, boolean registraLlegada, List<Accion> acciones, Integer faseNumero, String faseNombre,
+                boolean gestionaEmbarques, boolean apruebaEmbarques, boolean checklistDocumentos) {
+            this(numero, nombre, rolResponsable, plazo, revisaEtapa, automatica, registraLlegada, acciones, faseNumero,
+                    faseNombre, gestionaEmbarques, apruebaEmbarques, checklistDocumentos, false);
+        }
 
         /** Sin fase ni atributos de embarque (anteriores a V32). */
         public Etapa(int numero, String nombre, CodigoRol rolResponsable, PlazoDeEtapa plazo, Integer revisaEtapa,

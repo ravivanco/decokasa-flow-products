@@ -1,4 +1,4 @@
-import { BotIcon, HomeIcon, InboxIcon, PackageIcon, ShieldCheckIcon, TargetIcon, UsersIcon, WarehouseIcon, type LucideIcon } from 'lucide-react';
+import { BotIcon, FactoryIcon, HomeIcon, InboxIcon, PackageIcon, ShieldCheckIcon, TargetIcon, UsersIcon, WarehouseIcon, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { esAdmin, useUsuarioActual } from '@/auth/SesionProvider';
 import { cn } from '@/lib/utils';
@@ -28,6 +28,8 @@ const ENLACES: Enlace[] = [
   { a: '/bodegas', texto: 'Bodegas', icono: WarehouseIcon, soloBodegas: true },
   { a: '/usuarios', texto: 'Usuarios', icono: UsersIcon, soloAdmin: true },
   { a: '/roles', texto: 'Roles', icono: ShieldCheckIcon, soloAdmin: true },
+  // V44 (2026-11-29): proveedores que se eligen en cada BL.
+  { a: '/proveedores', texto: 'Proveedores', icono: FactoryIcon, soloAdmin: true },
   { a: '/configuracion/plazos', texto: 'Meta de plazos', icono: TargetIcon, soloAdmin: true },
   { a: '/configuracion/asistente', texto: 'Asistente IA', icono: BotIcon, soloAdmin: true },
 ];

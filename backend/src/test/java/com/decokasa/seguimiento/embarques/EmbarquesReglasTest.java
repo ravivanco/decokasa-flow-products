@@ -50,7 +50,8 @@ class EmbarquesReglasTest {
     @Test
     void laLlegadaSeCalculaSeConservaManualYQuedaPorDefinirSinDatos() {
         LocalDate salida = LocalDate.of(2026, 11, 18);
-        assertThat(LlegadaEstimada.resolver(salida, null, null, 45).fecha()).isEqualTo(LocalDate.of(2027, 1, 2));
+        // Salida + 45 cae el sábado 2027-01-02: pasa al lunes (regla de fin de semana, 2026-11-29).
+        assertThat(LlegadaEstimada.resolver(salida, null, null, 45).fecha()).isEqualTo(LocalDate.of(2027, 1, 4));
         LocalDate manual = LocalDate.of(2027, 2, 1);
         assertThat(LlegadaEstimada.resolver(salida, manual, null, 45).origen()).isEqualTo(LlegadaEstimada.Origen.MANUAL);
         assertThat(LlegadaEstimada.resolver(salida, manual, LlegadaEstimada.Origen.AUTOMATICA, 45).origen())
@@ -59,6 +60,19 @@ class EmbarquesReglasTest {
         assertThat(LlegadaEstimada.resolver(salida, null, null, null).fecha()).isNull();
         assertThatThrownBy(() -> LlegadaEstimada.resolver(salida, salida.minusDays(1), null, 45))
                 .isInstanceOf(DatoInvalido.class);
+    }
+
+    @Test
+    void conTransitoDe35DiasLaLlegadaPasaAlLunesSiCaeEnFinDeSemana() {
+        // Miércoles 2026-12-02 + 35 = miércoles 2027-01-06: no se mueve.
+        assertThat(LlegadaEstimada.resolver(LocalDate.of(2026, 12, 2), null, null, 35).fecha())
+                .isEqualTo(LocalDate.of(2027, 1, 6));
+        // Sábado 2026-12-05 + 35 = sábado 2027-01-09 → lunes 2027-01-11.
+        assertThat(LlegadaEstimada.resolver(LocalDate.of(2026, 12, 5), null, null, 35).fecha())
+                .isEqualTo(LocalDate.of(2027, 1, 11));
+        // Domingo 2026-12-06 + 35 = domingo 2027-01-10 → lunes 2027-01-11.
+        assertThat(LlegadaEstimada.resolver(LocalDate.of(2026, 12, 6), null, null, 35).fecha())
+                .isEqualTo(LocalDate.of(2027, 1, 11));
     }
 
     @Test

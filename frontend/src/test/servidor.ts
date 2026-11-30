@@ -28,6 +28,11 @@ export const servidor = setupServer(
     aplica: false, pendienteDefinicion: false, total: 0, confirmados: 0, requisitos: [],
   })),
   http.get('*/api/v1/pedidos/:id/alertas-simuladas', () => HttpResponse.json([])),
+  // V44 (2026-11-29): la lista de proveedores que se elige en cada BL.
+  http.get('*/api/v1/proveedores', () => HttpResponse.json([
+    { id: '01a14000-0000-7000-8000-000000000001', nombre: 'DECOKASA' },
+    { id: '01a14000-0000-7000-8000-000000000002', nombre: 'Latinoamérica' },
+  ])),
   http.get('*/api/v1/pedidos/:id/carpeta-drive', ({ params }) => HttpResponse.json({
     pedidoId: params.id, estado: 'SIN_PROGRAMAR', intentos: 0, ultimoError: null, programadaEn: null, creadaEn: null,
   })),

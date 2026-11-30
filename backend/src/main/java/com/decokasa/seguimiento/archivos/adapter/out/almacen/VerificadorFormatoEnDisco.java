@@ -36,6 +36,8 @@ import javax.xml.stream.XMLStreamReader;
  *       {@code EncryptionInfo} y {@code EncryptedPackage} y también se admite; un XLS no es un XLSX.</li>
  *   <li>CSV: texto de 8 bits sin bytes NUL (UTF-8, Windows-1252…) o UTF-16 con BOM, y sin la firma de otro formato
  *       (la de PDF, con su misma tolerancia de 1024 bytes).</li>
+ *   <li>ZIP y RAR (V42, solo en etapas que los admiten): la firma del contenedor; no se abren ni se revisa lo que
+ *       contienen.</li>
  * </ul>
  * No interpreta datos ni valida el contenido comercial. No sigue enlaces simbólicos ni sale del directorio base.
  */
@@ -57,6 +59,10 @@ public final class VerificadorFormatoEnDisco implements VerificadorFormato {
             "http://purl.oclc.org/ooxml/spreadsheetml/main");
     private static final int[] PDF = {0x25, 0x50, 0x44, 0x46, 0x2D};
     private static final int[] ZIP = {0x50, 0x4B, 0x03, 0x04};
+    /** ZIP sin ninguna entrada (solo el directorio final). */
+    private static final int[] ZIP_VACIO = {0x50, 0x4B, 0x05, 0x06};
+    /** «Rar!» + 0x1A 0x07: común a RAR 4 (… 0x00) y RAR 5 (… 0x01 0x00). */
+    private static final int[] RAR = {0x52, 0x61, 0x72, 0x21, 0x1A, 0x07};
     private static final int[] OLE = {0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1};
     private static final int[] PNG = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
     private static final int[] JPEG = {0xFF, 0xD8, 0xFF};
@@ -87,6 +93,9 @@ public final class VerificadorFormatoEnDisco implements VerificadorFormato {
                         ? esXlsxCifrado(DirectorioOle.streamsRaiz(archivo))
                         : empieza(inicio, ZIP) && esLibroXlsx(archivo);
                 case CSV -> esTexto(archivo, inicio);
+                // V42: solo la firma del contenedor; no se abre ni se revisa lo que contiene.
+                case ZIP -> empieza(inicio, ZIP) || empieza(inicio, ZIP_VACIO);
+                case RAR -> empieza(inicio, RAR);
             };
             if (!valido) {
                 throw new TipoArchivoNoAceptado();

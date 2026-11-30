@@ -28,6 +28,10 @@ public interface AutorizarArchivosDePedido {
         throw new com.decokasa.seguimiento.compartido.domain.SinPermiso("No puedes abrir este archivo.");
     }
 
-    record AutorizacionSubida(DatosDelPedido pedido, Interviniente actor, UUID entradaId) {
+    /** {@code admiteComprimidos}: la etapa actual acepta ZIP y RAR (V42, Codificación). */
+    record AutorizacionSubida(DatosDelPedido pedido, Interviniente actor, UUID entradaId, boolean admiteComprimidos) {
+        public AutorizacionSubida(DatosDelPedido pedido, Interviniente actor, UUID entradaId) {
+            this(pedido, actor, entradaId, false);
+        }
     }
 }

@@ -201,6 +201,8 @@ decokasa:
       usuario: ${ARCHIVOS_CUOTA_USUARIO:2GB}
       cargas-globales: ${ARCHIVOS_CARGAS_GLOBALES:10}
       cargas-usuario: ${ARCHIVOS_CARGAS_USUARIO:2}
+      # 2026-11-29: una carga sin terminar que lleva este tiempo sin recibir bytes deja de ocupar cupo (ISO-8601).
+      abandono: ${ARCHIVOS_CARGA_ABANDONO:PT24H}
   semilla:
     habilitada: ${SEMILLA_HABILITADA:false}
     archivo: ${SEMILLA_ARCHIVO:}

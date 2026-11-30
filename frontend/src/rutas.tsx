@@ -16,6 +16,7 @@ import { AsistentePedido } from './components/asistente/AsistentePedido';
 import { DetallePedido } from './components/pedidos/DetallePedido';
 import { ListaPedidos } from './components/pedidos/ListaPedidos';
 import { NuevoPedido } from './components/pedidos/NuevoPedido';
+import { ProveedoresView } from './components/ProveedoresView';
 import { RolesManagementView } from './components/RolesManagementView';
 import { UsersManagementView } from './components/UsersManagementView';
 
@@ -56,6 +57,7 @@ export const rutas: RouteObject[] = [
             children: [
               { path: '/usuarios', element: <UsersManagementView /> },
               { path: '/roles', element: <RolesManagementView /> },
+              { path: '/proveedores', element: <ProveedoresView /> },
               { path: '/configuracion/plazos', element: <ConfiguracionPlazos /> },
               { path: '/configuracion/asistente', element: <ConfiguracionAsistente /> },
             ],

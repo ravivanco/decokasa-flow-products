@@ -55,8 +55,9 @@ public class ArchivosConfig {
             @Value("${decokasa.archivos.cuota.global:10GB}") DataSize global,
             @Value("${decokasa.archivos.cuota.usuario:2GB}") DataSize usuario,
             @Value("${decokasa.archivos.cuota.cargas-globales:10}") int cargasGlobales,
-            @Value("${decokasa.archivos.cuota.cargas-usuario:2}") int cargasUsuario) {
-        return new CuotaSqlRepositorio(fuente,global.toBytes(),usuario.toBytes(),cargasGlobales,cargasUsuario);
+            @Value("${decokasa.archivos.cuota.cargas-usuario:2}") int cargasUsuario,
+            @Value("${decokasa.archivos.cuota.abandono:PT24H}") java.time.Duration abandono) {
+        return new CuotaSqlRepositorio(fuente,global.toBytes(),usuario.toBytes(),cargasGlobales,cargasUsuario,abandono);
     }
 
     /** Contenido técnico de los formatos admitidos (ADR-0026), sobre el mismo directorio del almacenamiento local. */

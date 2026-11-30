@@ -229,6 +229,8 @@ const esquemaDefinicionFlujo = z.object({
       gestionaEmbarques: z.boolean().optional(),
       apruebaEmbarques: z.boolean().optional(),
       checklistDocumentos: z.boolean().optional(),
+      // V42: la etapa admite ZIP y RAR además de los formatos de siempre (Codificación).
+      admiteComprimidos: z.boolean().optional(),
     }),
   ),
 });
@@ -572,7 +574,7 @@ const esquemaCronograma = z.object({
           base: z.enum(BASES_DURACION),
           cantidad: z.number().int().nullish(),
           tipo: z.enum(['HORAS_HABILES', 'DIAS_HABILES', 'DIAS_CORRIDOS']).nullish(),
-          fuente: z.enum(['CALCULADORA_ORIGINAL', 'REQUERIMIENTOS_4_5']).nullish(),
+          fuente: z.enum(['CALCULADORA_ORIGINAL', 'REQUERIMIENTOS_4_5', 'DECISION_2026_11_29']).nullish(),
         })
         .nullish(),
     }),
