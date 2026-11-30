@@ -86,6 +86,7 @@ const PROCEDENCIA_LLEGADA: Record<ProcedenciaFecha, string> = {
 const FUENTE: Record<NonNullable<DuracionEtapa['fuente']>, string> = {
   CALCULADORA_ORIGINAL: 'Referencia de la calculadora original',
   REQUERIMIENTOS_4_5: 'Referencia de requerimientos 4.5, sin confirmar',
+  DECISION_2026_11_29: 'Tránsito de 35 días corridos (decisión del 29/11/2026)',
 };
 
 const ZONA = 'America/Guayaquil';

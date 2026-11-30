@@ -213,6 +213,7 @@ export function PanelEtapa({ pedido, etapa, flujo, usuario, onAccion, onReasigna
             puedeSubir={puedeIntervenir}
             puedeDescargar={puedeDescargar}
             tiposSugeridos={tiposSugeridos}
+            admiteComprimidos={definicion?.admiteComprimidos === true}
           />
         )}
 

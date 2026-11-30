@@ -70,14 +70,17 @@ public final class SubirArchivoCasoDeUso {
     }
 
     public void prevalidar(Solicitante solicitante, SubirArchivo.Comando comando) {
-        FormatoArchivo.desdeNombre(comando.nombreOriginal()).exigirTipoDeclarado(comando.tipoDeclarado());
+        FormatoArchivo.desdeNombre(comando.nombreOriginal(), true).exigirTipoDeclarado(comando.tipoDeclarado());
         Adjunto.validarTipoDocumento(comando.tipoDocumento());
-        pedidos.autorizarSubida(solicitante, comando.pedidoId(), comando.etapa(), comando.entradaEsperadaId());
+        var autorizacion = pedidos.autorizarSubida(solicitante, comando.pedidoId(), comando.etapa(),
+                comando.entradaEsperadaId());
+        // V42: ZIP y RAR solo en las etapas que los admiten (Codificación).
+        FormatoArchivo.desdeNombre(comando.nombreOriginal(), autorizacion.admiteComprimidos());
     }
 
     /** Fuera de transacción. El tipo guardado es el MIME canónico del formato validado, no el que declaró el cliente. */
     public ArchivoRecibido recibir(SubirArchivo.Comando comando) {
-        FormatoArchivo formato = FormatoArchivo.desdeNombre(comando.nombreOriginal());
+        FormatoArchivo formato = FormatoArchivo.desdeNombre(comando.nombreOriginal(), true); // La etapa ya se comprobó al prevalidar o iniciar.
         ArchivoRecibido recibido = almacen.recibir(comando.contenido(), limite.bytes());
         try {
             verificador.verificar(recibido.claveTemporal(), formato);

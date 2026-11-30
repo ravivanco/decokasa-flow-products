@@ -71,7 +71,8 @@ public class DefinicionFlujoJpaRepositorio implements DefinicionFlujoRepositorio
                 fila.getRolCodigo() == null ? null : new CodigoRol(fila.getRolCodigo()), plazo, fila.isAutomatica(),
                 fila.getRevisaEtapa() == null ? null : fila.getRevisaEtapa().intValue(), fila.isRegistraLlegada(),
                 referencia, fila.getFaseNumero() == null ? null : fila.getFaseNumero().intValue(), fila.getFaseNombre(),
-                fila.isGestionaEmbarques(), fila.isApruebaEmbarques(), fila.isChecklistDocumentos());
+                fila.isGestionaEmbarques(), fila.isApruebaEmbarques(), fila.isChecklistDocumentos(),
+                fila.isAdmiteComprimidos());
     }
 
     private static TransicionPermitida transicion(TransicionPermitidaEntity fila) {

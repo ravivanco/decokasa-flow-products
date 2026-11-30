@@ -41,7 +41,7 @@ const esquemaBl = z.object({
   enAprobacionEn: z.array(z.string()),
   revisionPendiente: z.boolean(),
   aprobadoEnVersion: z.number().int().nullable(),
-  importadora: z.enum(['DECOKASA', 'LATINOAMERICA']).nullish(),
+  importadora: z.string().nullish(),
 });
 export type Bl = z.infer<typeof esquemaBl>;
 
@@ -117,6 +117,35 @@ const esquemaAlertas = z.array(z.object({
 }));
 
 const ruta = (pedidoId: string) => `/pedidos/${encodeURIComponent(pedidoId)}`;
+
+// Búsqueda por BL (2026-11-29): el BL del país activo con sus fechas y los pedidos que viajan en él. El servidor decide
+// qué puede ver la persona (país asignado); un BL de otro país responde 404.
+const esquemaBusquedaBl = z.object({
+  codigo: z.string(),
+  pais: z.string(),
+  fechaSalida: z.string().nullable(),
+  llegadaEstimada: z.string().nullable(),
+  importadora: z.string().nullish(),
+  pedidos: z.array(z.object({
+    id: z.string(),
+    numero: z.string(),
+    nombre: z.string(),
+    tipoFlujo: z.string(),
+    etapaActual: z.number().int(),
+    nombreEtapaActual: z.string(),
+    finalizado: z.boolean(),
+  })),
+});
+export type BusquedaBl = z.infer<typeof esquemaBusquedaBl>;
+
+export function useBuscarPorBl() {
+  const { pedir } = useSesion();
+  const pais = usePaisActivo();
+  return useMutation({
+    mutationFn: (codigo: string) =>
+      pedir(`/pedidos/por-bl?codigo=${encodeURIComponent(codigo)}&pais=${pais}`, { esquema: esquemaBusquedaBl }),
+  });
+}
 
 export function useEmbarques(pedidoId: string, habilitada = true) {
   const { pedir, sesionId } = useSesion();
@@ -202,13 +231,12 @@ export function useMutacionesEmbarques(pedidoId: string) {
   };
 }
 
-/** Importadoras que se eligen en Gestión de embarques (pedido del cliente, 2026-11-14). */
-export const IMPORTADORAS = [
-  { valor: 'DECOKASA', nombre: 'DECOKASA' },
-  { valor: 'LATINOAMERICA', nombre: 'Latinoamérica' },
-] as const;
-export const nombreImportadora = (valor: string | null | undefined) =>
-  IMPORTADORAS.find((importadora) => importadora.valor === valor)?.nombre ?? 'Sin elegir';
+/**
+ * Nombre del proveedor de un BL (V44, 2026-11-29; antes «Importadora»). El BL guarda el nombre; las fotos de envíos
+ * anteriores pueden traer el código antiguo LATINOAMERICA.
+ */
+export const nombreProveedor = (valor: string | null | undefined) =>
+  !valor ? 'Sin elegir' : valor === 'LATINOAMERICA' ? 'Latinoamérica' : valor;
 
 /** Tipo visible según la extensión; lo demás se descarga. */
 export function tipoVisible(nombre: string): 'application/pdf' | 'image/png' | 'image/jpeg' | null {

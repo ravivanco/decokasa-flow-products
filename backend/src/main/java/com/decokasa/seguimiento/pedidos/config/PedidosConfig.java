@@ -145,15 +145,28 @@ public class PedidosConfig {
         return (solicitante, comando) -> tx.execute(estado -> caso.registrar(solicitante, comando));
     }
 
+    /** Búsqueda por BL (2026-11-29): transacción de solo lectura; los permisos, como al consultar un pedido. */
+    @Bean
+    com.decokasa.seguimiento.pedidos.application.port.in.BuscarPorBl buscarPorBl(PlatformTransactionManager gestor,
+            ConsultaDePedidos consultas, ConsultarDefinicionFlujo flujos, EnviosDeEmbarque embarques,
+            ConsultarResponsables responsables, CalcularVencimiento vencimientos, PublicadorEventos publicador) {
+        TransactionTemplate tx = new TransactionTemplate(gestor);
+        tx.setReadOnly(true);
+        var caso = new com.decokasa.seguimiento.pedidos.application.usecase.BuscarPorBlCasoDeUso(consultas, flujos,
+                embarques, responsables, vencimientos, publicador);
+        return (solicitante, pais, codigo) -> tx.execute(estado -> caso.buscar(solicitante, pais, codigo));
+    }
+
     /** Cronograma del pedido (fase 5, paso 5.1; P-13): transacción de solo lectura; el cálculo es de plazos. */
     @Bean
     ConsultarCronograma consultarCronograma(PlatformTransactionManager gestor, ConsultaDePedidos consultas,
             ConsultarDefinicionFlujo flujos, CalcularCronograma cronogramas, ConsultarResponsables responsables,
-            CalcularVencimiento vencimientos, PublicadorEventos publicador, Reloj reloj) {
+            CalcularVencimiento vencimientos, PublicadorEventos publicador, Reloj reloj, EnviosDeEmbarque embarques) {
         TransactionTemplate tx = new TransactionTemplate(gestor);
         tx.setReadOnly(true);
+        // 2026-11-29: la llegada de los BL del pedido recalcula su cronograma.
         ConsultarCronograma caso = new ConsultarCronogramaCasoDeUso(consultas, flujos, cronogramas, responsables,
-                vencimientos, publicador, reloj);
+                vencimientos, publicador, reloj, embarques);
         return (solicitante, pedidoId) -> tx.execute(estado -> caso.cronograma(solicitante, pedidoId));
     }
 

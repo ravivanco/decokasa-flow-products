@@ -42,4 +42,29 @@ public interface EnviosDeEmbarque {
 
     void rechazar(DatosDelPedido pedido, int etapa, Interviniente actor, Instant ahora, String motivo,
             List<UUID> blSenalados);
+
+    /**
+     * Llegada prevista del pedido según sus BL (2026-11-29): la del último BL en llegar, porque el pedido llega completo
+     * con él. Vacía si no tiene BL o si alguno todavía no tiene llegada (sin fecha de salida). Para el cronograma.
+     */
+    default java.util.Optional<java.time.LocalDate> llegadaPrevistaDeBls(UUID pedidoId) {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * BL de un país por su código (2026-11-29, búsqueda por BL), con los pedidos que viajan en él. Sin permisos: quien
+     * llama decide qué pedidos puede ver la persona. Vacío si no existe.
+     *
+     * @throws com.decokasa.seguimiento.compartido.domain.DatoInvalido si el código no es válido
+     */
+    default java.util.Optional<BlEncontrado> buscarBl(com.decokasa.seguimiento.compartido.domain.CodigoPais pais,
+            String codigo) {
+        return java.util.Optional.empty();
+    }
+
+    /** @param llegadaEstimada nula si todavía no tiene fecha de salida */
+    record BlEncontrado(UUID id, String codigo, java.time.LocalDate fechaSalida, java.time.LocalDate llegadaEstimada,
+            String importadora, List<UUID> pedidos) {
+        public BlEncontrado { pedidos = List.copyOf(pedidos); }
+    }
 }

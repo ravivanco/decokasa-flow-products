@@ -32,6 +32,26 @@ public final class EnviosDeEmbarqueCasoDeUso implements EnviosDeEmbarque {
     }
 
     @Override
+    public java.util.Optional<BlEncontrado> buscarBl(com.decokasa.seguimiento.compartido.domain.CodigoPais pais,
+            String codigo) {
+        String normalizado = com.decokasa.seguimiento.embarques.domain.CodigoBl.de(codigo).normalizado();
+        return repositorio.blPorCodigo(pais, normalizado).map(bl -> new BlEncontrado(bl.id(), bl.codigo(),
+                bl.fechaSalida(), bl.llegadaEstimada(), bl.importadora(), repositorio.pedidosDelBl(bl.id())));
+    }
+
+    @Override
+    public java.util.Optional<java.time.LocalDate> llegadaPrevistaDeBls(UUID pedidoId) {
+        List<java.time.LocalDate> llegadas = repositorio.blsDelPedido(pedidoId, false).stream()
+                .map(GestionarEmbarques.Bl::llegadaEstimada)
+                .toList();
+        // Con un BL todavía sin llegada no se sabe cuándo llega todo el pedido: el cronograma sigue con su estimación.
+        if (llegadas.isEmpty() || llegadas.contains(null)) {
+            return java.util.Optional.empty();
+        }
+        return llegadas.stream().max(java.util.Comparator.naturalOrder());
+    }
+
+    @Override
     public List<String> faltantes(UUID pedidoId) {
         List<GestionarEmbarques.Bl> bls = repositorio.blsDelPedido(pedidoId, false);
         if (bls.isEmpty()) {

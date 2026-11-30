@@ -55,7 +55,7 @@ record ContextoPedido(String texto, List<TramoEtapa> tramos) {
             for (EmbarquePedido bl : pedido.embarques()) {
                 texto.append("BL ").append(bl.codigo());
                 if (bl.importadora() != null) {
-                    texto.append("; importadora ").append(bl.importadora());
+                    texto.append("; proveedor ").append(bl.importadora());
                 }
                 if (bl.fechaSalida() != null) {
                     texto.append("; salida ").append(bl.fechaSalida());

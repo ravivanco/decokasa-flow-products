@@ -22,6 +22,8 @@ public record EstimacionDeEtapa(int cantidad, TipoPlazo tipo, Fuente fuente) {
         /** Calculadora de cronograma que ya usaba el cliente (requerimientos 1.8): 31 días de fabricación y 45 de tránsito. */
         CALCULADORA_ORIGINAL,
         /** Tabla 4.5 de requerimientos: 24 h para B2, propuesta del equipo sin confirmar (F6-D4). */
-        REQUERIMIENTOS_4_5
+        REQUERIMIENTOS_4_5,
+        /** Tránsito de 35 días corridos pedido por la usuaria el 2026-11-29 (V43); sustituye los 45 de la calculadora. */
+        DECISION_2026_11_29
     }
 }
