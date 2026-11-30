@@ -36,7 +36,6 @@ interface Borrador {
   clave: number;
   codigo: string;
   salida: string;
-  llegada: string;
   archivo: File | null;
   importadora: string;
   error: string | null;
@@ -162,15 +161,16 @@ function Bloques({ pedido, etapa, vista }: { pedido: PedidoDetalle; etapa: Etapa
   // Archivo elegido al crear el BL: su bloque guardado empieza la carga solo.
   const [iniciales, setIniciales] = useState<Record<string, File>>({});
 
-  const nuevo = (): Borrador => ({ clave: secuencia.current++, codigo: '', salida: '', llegada: '', archivo: null, importadora: '', error: null, duplicado: false });
+  const nuevo = (): Borrador => ({ clave: secuencia.current++, codigo: '', salida: '', archivo: null, importadora: '', error: null, duplicado: false });
   const cambiar = (clave: number, cambios: Partial<Borrador>) =>
     setBorradores((actuales) => actuales.map((b) => (b.clave === clave ? { ...b, ...cambios } : b)));
 
   async function guardar(borrador: Borrador) {
     if (borrador.codigo.trim().length < 3) { cambiar(borrador.clave, { error: 'Escribe el código del BL.' }); return; }
     try {
+      // La llegada la calcula el servidor desde la salida (2026-11-29).
       const resultado = await mutaciones.crear.mutateAsync({ codigo: borrador.codigo, fechaSalida: borrador.salida || null,
-        llegadaEstimada: borrador.llegada || null, importadora: borrador.importadora || null });
+        llegadaEstimada: null, importadora: borrador.importadora || null });
       const creado = resultado.bls.find((bl) => bl.codigo === borrador.codigo.trim());
       if (creado && borrador.archivo) setIniciales((actuales) => ({ ...actuales, [creado.id]: borrador.archivo as File }));
       setBorradores((actuales) => actuales.filter((b) => b.clave !== borrador.clave));
@@ -234,8 +234,8 @@ function Bloques({ pedido, etapa, vista }: { pedido: PedidoDetalle; etapa: Etapa
               <Input id={`archivo-${borrador.clave}`} type="file" accept={EXTENSIONES_ACEPTADAS.join(',')}
                 onChange={(evento) => cambiar(borrador.clave, { archivo: evento.target.files?.[0] ?? null })} />
             </Field>
-            <FechasBl idBase={`${borrador.clave}`} salida={borrador.salida} llegada={borrador.llegada} transito={vista.transitoDias}
-              editable onSalida={(valor) => cambiar(borrador.clave, { salida: valor })} onLlegada={(valor) => cambiar(borrador.clave, { llegada: valor })} />
+            <FechasBl idBase={`${borrador.clave}`} salida={borrador.salida} llegadaGuardada={null} salidaGuardada={null}
+              transito={vista.transitoDias} editable onSalida={(valor) => cambiar(borrador.clave, { salida: valor })} />
             <div className="flex justify-between gap-2">
               <Button variant="ghost" size="sm" onClick={() => setBorradores((actuales) => actuales.filter((b) => b.clave !== borrador.clave))}>Quitar bloque</Button>
               <Button disabled={mutaciones.crear.isPending} onClick={() => void guardar(borrador)}>Guardar BL</Button>
@@ -247,21 +247,43 @@ function Bloques({ pedido, etapa, vista }: { pedido: PedidoDetalle; etapa: Etapa
   );
 }
 
-function FechasBl({ idBase, salida, llegada, transito, editable, onSalida, onLlegada }: {
-  idBase: string; salida: string; llegada: string; transito: number | null; editable: boolean;
-  onSalida: (valor: string) => void; onLlegada: (valor: string) => void;
+/**
+ * Llegada prevista: salida + tránsito en días corridos y, si cae en sábado o domingo, el lunes (2026-11-29). Solo para
+ * mostrarla mientras se escribe: la que vale es la que calcula y guarda el servidor.
+ */
+export function llegadaPrevista(salida: string, transitoDias: number | null): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(salida) || !transitoDias) return null;
+  const fecha = new Date(`${salida}T00:00:00Z`);
+  if (Number.isNaN(fecha.getTime())) return null;
+  fecha.setUTCDate(fecha.getUTCDate() + transitoDias);
+  const dia = fecha.getUTCDay();
+  if (dia === 6) fecha.setUTCDate(fecha.getUTCDate() + 2);
+  if (dia === 0) fecha.setUTCDate(fecha.getUTCDate() + 1);
+  return fecha.toISOString().slice(0, 10);
+}
+
+// Pedido de la usuaria (2026-11-29): la llegada ya no se escribe; sale de la fecha de salida al guardar el BL.
+function FechasBl({ idBase, salida, llegadaGuardada, salidaGuardada, transito, editable, onSalida }: {
+  idBase: string; salida: string; llegadaGuardada: string | null; salidaGuardada: string | null;
+  transito: number | null; editable: boolean; onSalida: (valor: string) => void;
 }) {
+  // La guardada mientras no se cambie la salida; al cambiarla, la nueva prevista hasta guardar.
+  const llegada = salida && salida === salidaGuardada && llegadaGuardada ? llegadaGuardada : llegadaPrevista(salida, transito);
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <Field>
         <FieldLabel htmlFor={`salida-${idBase}`}>Fecha de salida</FieldLabel>
         <Input id={`salida-${idBase}`} type="date" value={salida} disabled={!editable} onChange={(evento) => onSalida(evento.target.value)} />
       </Field>
-      <Field>
-        <FieldLabel htmlFor={`llegada-${idBase}`}>Llegada estimada</FieldLabel>
-        <Input id={`llegada-${idBase}`} type="date" value={llegada} disabled={!editable} onChange={(evento) => onLlegada(evento.target.value)}
-          title={transito ? `Si queda vacía: salida + ${transito} días` : undefined} />
-      </Field>
+      <div className="flex flex-col gap-1.5" aria-live="polite">
+        <span className="text-sm font-medium">Llegada estimada</span>
+        <p className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm tabular-nums" data-testid={`llegada-${idBase}`}>
+          {llegada ? formatearFecha(llegada) : 'Se calcula al poner la fecha de salida'}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {transito ? `Salida + ${transito} días; si cae en fin de semana, el lunes. Se recalcula en el cronograma.` : 'Sin tránsito de referencia en este flujo.'}
+        </p>
+      </div>
     </div>
   );
 }
@@ -271,7 +293,6 @@ function BloqueBl({ pedido, etapa, vista, bl, inicial }: {
 }) {
   const mutaciones = useMutacionesEmbarques(pedido.id);
   const [salida, setSalida] = useState(bl.fechaSalida ?? '');
-  const [llegada, setLlegada] = useState(bl.llegadaOrigen === 'MANUAL' ? bl.llegadaEstimada ?? '' : '');
   const [importadora, setImportadora] = useState(bl.importadora ?? '');
   const [anadiendo, setAnadiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -283,8 +304,9 @@ function BloqueBl({ pedido, etapa, vista, bl, inicial }: {
   function guardar() {
     setError(null);
     mutaciones.actualizar.mutate(
-      { blId: bl.id, version: bl.version, fechaSalida: salida || null, llegadaEstimada: llegada || null,
-        llegadaOrigen: llegada ? 'MANUAL' : 'AUTOMATICA', importadora: importadora || null },
+      // La llegada siempre la calcula el servidor desde la salida (2026-11-29); también corrige una manual anterior.
+      { blId: bl.id, version: bl.version, fechaSalida: salida || null, llegadaEstimada: null,
+        llegadaOrigen: 'AUTOMATICA', importadora: importadora || null },
       { onSuccess: () => toast.success(`BL ${bl.codigo} actualizado.`), onError: (fallo) => setError(mensaje(fallo)) },
     );
   }
@@ -308,8 +330,8 @@ function BloqueBl({ pedido, etapa, vista, bl, inicial }: {
       )}
       <SelectorImportadora id={`importadora-${bl.id}`} valor={importadora} editable={editable} onCambiar={setImportadora} />
       <PackingListDelBl pedido={pedido} etapa={etapa} bl={bl} editable={editable} inicial={inicial} />
-      <FechasBl idBase={bl.id} salida={salida} llegada={llegada || (bl.llegadaEstimada ?? '')} transito={vista.transitoDias} editable={editable}
-        onSalida={setSalida} onLlegada={setLlegada} />
+      <FechasBl idBase={bl.id} salida={salida} llegadaGuardada={bl.llegadaEstimada ?? null} salidaGuardada={bl.fechaSalida ?? null}
+        transito={vista.transitoDias} editable={editable} onSalida={setSalida} />
       <div>
         <p className="text-xs text-muted-foreground">Pedidos en este BL</p>
         <ul className="flex flex-wrap gap-1">

@@ -149,11 +149,12 @@ public class PedidosConfig {
     @Bean
     ConsultarCronograma consultarCronograma(PlatformTransactionManager gestor, ConsultaDePedidos consultas,
             ConsultarDefinicionFlujo flujos, CalcularCronograma cronogramas, ConsultarResponsables responsables,
-            CalcularVencimiento vencimientos, PublicadorEventos publicador, Reloj reloj) {
+            CalcularVencimiento vencimientos, PublicadorEventos publicador, Reloj reloj, EnviosDeEmbarque embarques) {
         TransactionTemplate tx = new TransactionTemplate(gestor);
         tx.setReadOnly(true);
+        // 2026-11-29: la llegada de los BL del pedido recalcula su cronograma.
         ConsultarCronograma caso = new ConsultarCronogramaCasoDeUso(consultas, flujos, cronogramas, responsables,
-                vencimientos, publicador, reloj);
+                vencimientos, publicador, reloj, embarques);
         return (solicitante, pedidoId) -> tx.execute(estado -> caso.cronograma(solicitante, pedidoId));
     }
 

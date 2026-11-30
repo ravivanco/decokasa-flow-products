@@ -42,4 +42,12 @@ public interface EnviosDeEmbarque {
 
     void rechazar(DatosDelPedido pedido, int etapa, Interviniente actor, Instant ahora, String motivo,
             List<UUID> blSenalados);
+
+    /**
+     * Llegada prevista del pedido según sus BL (2026-11-29): la del último BL en llegar, porque el pedido llega completo
+     * con él. Vacía si no tiene BL o si alguno todavía no tiene llegada (sin fecha de salida). Para el cronograma.
+     */
+    default java.util.Optional<java.time.LocalDate> llegadaPrevistaDeBls(UUID pedidoId) {
+        return java.util.Optional.empty();
+    }
 }

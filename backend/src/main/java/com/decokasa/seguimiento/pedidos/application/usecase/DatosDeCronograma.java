@@ -22,6 +22,15 @@ final class DatosDeCronograma {
 
     /** @param ahora momento del cálculo según el reloj del servidor */
     static CalcularCronograma.Datos de(Pedido pedido, ContratoDeFlujo flujo, Instant ahora) {
+        return de(pedido, flujo, ahora, null);
+    }
+
+    /**
+     * @param llegadaDeBls llegada prevista según los BL del pedido (2026-11-29), nula si no la hay. Una demora reportada
+     *     en aduana manda sobre ella: es lo último que se sabe.
+     */
+    static CalcularCronograma.Datos de(Pedido pedido, ContratoDeFlujo flujo, Instant ahora,
+            java.time.LocalDate llegadaDeBls) {
         List<CalcularCronograma.EtapaDelPedido> etapas = new ArrayList<>();
         for (ContratoDeEtapa definicion : flujo.etapas()) {
             EtapaDePedido etapa = pedido.etapas().stream()
@@ -34,7 +43,7 @@ final class DatosDeCronograma {
         }
         return new CalcularCronograma.Datos(pedido.id(), pedido.creadoEn(), pedido.etapaActual(), pedido.finalizado(),
                 etapas, pedido.llegadaAduanaEn().orElse(null),
-                pedido.demora().map(DemoraAduana::nuevaFechaEstimadaLlegada).orElse(null), ahora);
+                pedido.demora().map(DemoraAduana::nuevaFechaEstimadaLlegada).orElse(llegadaDeBls), ahora);
     }
 
     /**
