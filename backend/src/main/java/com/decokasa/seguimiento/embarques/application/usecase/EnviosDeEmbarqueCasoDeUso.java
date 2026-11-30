@@ -32,6 +32,14 @@ public final class EnviosDeEmbarqueCasoDeUso implements EnviosDeEmbarque {
     }
 
     @Override
+    public java.util.Optional<BlEncontrado> buscarBl(com.decokasa.seguimiento.compartido.domain.CodigoPais pais,
+            String codigo) {
+        String normalizado = com.decokasa.seguimiento.embarques.domain.CodigoBl.de(codigo).normalizado();
+        return repositorio.blPorCodigo(pais, normalizado).map(bl -> new BlEncontrado(bl.id(), bl.codigo(),
+                bl.fechaSalida(), bl.llegadaEstimada(), bl.importadora(), repositorio.pedidosDelBl(bl.id())));
+    }
+
+    @Override
     public java.util.Optional<java.time.LocalDate> llegadaPrevistaDeBls(UUID pedidoId) {
         List<java.time.LocalDate> llegadas = repositorio.blsDelPedido(pedidoId, false).stream()
                 .map(GestionarEmbarques.Bl::llegadaEstimada)
