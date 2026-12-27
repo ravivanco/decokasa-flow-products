@@ -1,13 +1,15 @@
 import { CircleAlertIcon, HistoryIcon, UserCogIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Usuario } from '@/api/esquemas';
 import {
   type AccionDisponible,
   type Adjunto,
   type DefinicionFlujo,
   type EtapaEnLinea,
+  type EventoHistorial,
   type PedidoDetalle,
   useAdjuntosDeEtapa,
+  useHistorial,
 } from '@/api/pedidos';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Separator } from '@/components/ui/separator';
 import { ArchivosEtapa } from './ArchivosEtapa';
 import { codigoEtapa, formatearFechaHora, NOMBRE_ACCION, nombreRol, podriaActuarEn } from './formato';
+import { MotivoDeEvento, TextoOrdenado } from './MotivoDestacado';
 import { MotivoRetraso } from './MotivoRetraso';
 import { NuevaObservacion } from './NuevaObservacion';
 
@@ -66,6 +69,11 @@ export function PanelEtapa({ pedido, etapa, flujo, usuario, onAccion, onReasigna
   const documentosPendientes = acciones.some((a) => a.requisitosDocumentales === 'PENDIENTES')
     || (definicion?.acciones ?? []).some((a) => a.requisitosDocumentales === 'PENDIENTES');
 
+  // El texto completo del motivo y los comentarios solo vienen en el historial: «Lo ocurrido» del servidor recorta la
+  // observación a 200 caracteres (ResumenDeEtapa).
+  const historial = useHistorial(pedido.id);
+  const { trajo, cerro, comentarios } = delHistorial(historial.data ?? [], etapa);
+
   return (
     <Card>
       <CardHeader className="gap-3">
@@ -105,20 +113,28 @@ export function PanelEtapa({ pedido, etapa, flujo, usuario, onAccion, onReasigna
               <span className="font-normal text-estado-aviso">Plazo pendiente del cliente</span>
             ) : etapa.estadoPlazo === 'SIN_PLAZO' ? (
               <span className="font-normal text-muted-foreground">Sin plazo</span>
+            ) : esActual && pedido.vencida ? (
+              <span className="inline-flex items-center gap-1 text-estado-vencido">
+                <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
+                Vencido · {formatearFechaHora(etapa.venceEn)}
+              </span>
             ) : (
               formatearFechaHora(etapa.venceEn)
             )}
           </Dato>
           {etapa.reentradas > 0 && <Dato termino="Reentradas">{etapa.reentradas}</Dato>}
         </dl>
-        {etapa.resumen && (
+        {trajo && <MotivoDeEvento evento={trajo} tipoFlujo={pedido.tipoFlujo} />}
+        {cerro && <MotivoDeEvento evento={cerro} tipoFlujo={pedido.tipoFlujo} />}
+        {/* Si el cierre ya se ve completo arriba, «Lo ocurrido» repetiría el mismo texto recortado. */}
+        {etapa.resumen && !cerro && (
           // role="note": es información de la etapa, no un aviso urgente. El Alert de shadcn trae role="alert", que
           // un lector de pantalla anuncia de inmediato cada vez que aparece (F-2.5-03).
-          <Alert role="note" aria-labelledby={`resumen-${etapa.numero}`} className="bg-muted/40">
+          <Alert role="note" aria-labelledby={`resumen-${etapa.numero}`}>
             <HistoryIcon />
             <AlertTitle id={`resumen-${etapa.numero}`}>Lo ocurrido en la etapa</AlertTitle>
-            <AlertDescription className="max-w-prose whitespace-pre-wrap text-foreground">
-              {etapa.resumen}
+            <AlertDescription className="text-foreground">
+              <TextoOrdenado texto={etapa.resumen} />
             </AlertDescription>
           </Alert>
         )}
@@ -217,6 +233,8 @@ export function PanelEtapa({ pedido, etapa, flujo, usuario, onAccion, onReasigna
           />
         )}
 
+        {comentarios.length > 0 && <ComentariosEtapa comentarios={comentarios} />}
+
         {puedeIntervenir && etapa.entradaId && (enfocada ? (
           <details className="group rounded-md border px-3 py-2">
             <summary className="cursor-pointer text-sm font-medium">Agregar observación</summary>
@@ -240,6 +258,59 @@ export function PanelEtapa({ pedido, etapa, flujo, usuario, onAccion, onReasigna
         ))}
       </CardContent>
     </Card>
+  );
+}
+
+// El evento y la entrada o salida de la etapa se graban en la misma transacción: la misma hora, con margen de un minuto.
+const MARGEN_MS = 60_000;
+const cerca = (a: string, b: string | null | undefined) => b != null && Math.abs(Date.parse(a) - Date.parse(b)) <= MARGEN_MS;
+
+/**
+ * Del historial (más reciente primero), lo que pertenece a esta entrada de la etapa: la devolución o el rechazo que la
+ * abrió (`trajo`), el que la cerró (`cerro`) y sus observaciones.
+ */
+function delHistorial(eventos: EventoHistorial[], etapa: EtapaEnLinea) {
+  const conMotivo = (e: EventoHistorial) => (e.tipo === 'PEDIDO_DEVUELTO' || e.tipo === 'ETAPA_RECHAZADA') && Boolean(e.observacion?.trim());
+  const desde = etapa.entrada ? Date.parse(etapa.entrada) - MARGEN_MS : -Infinity;
+  const hasta = etapa.salida ? Date.parse(etapa.salida) + MARGEN_MS : Infinity;
+  return {
+    trajo: eventos.find((e) => conMotivo(e) && e.detalle?.etapaDestino === etapa.numero && cerca(e.fecha, etapa.entrada)),
+    cerro: eventos.find((e) => conMotivo(e) && e.etapa === etapa.numero && cerca(e.fecha, etapa.salida)),
+    comentarios: eventos.filter((e) => {
+      const fecha = Date.parse(e.fecha);
+      return e.tipo === 'OBSERVACION_AGREGADA' && e.etapa === etapa.numero && Boolean(e.observacion?.trim()) && fecha >= desde && fecha <= hasta;
+    }),
+  };
+}
+
+const VISIBLES = 5;
+
+function ComentariosEtapa({ comentarios }: { comentarios: EventoHistorial[] }) {
+  const [todos, setTodos] = useState(false);
+  const mostrados = todos ? comentarios : comentarios.slice(0, VISIBLES);
+  return (
+    <section aria-labelledby="comentarios-etapa" className="flex flex-col gap-3">
+      <h3 id="comentarios-etapa" className="font-heading text-lg font-semibold">
+        Comentarios <span className="font-normal tabular-nums">({comentarios.length})</span>
+      </h3>
+      <ol className="flex flex-col divide-y">
+        {mostrados.map((comentario) => (
+          <li key={comentario.id} className="flex flex-col gap-1 py-3 first:pt-0">
+            <p className="text-sm">
+              <span className="font-medium">{comentario.usuario?.nombre ?? 'Sistema'}</span>
+              {' · '}
+              <time dateTime={comentario.fecha} className="tabular-nums">{formatearFechaHora(comentario.fecha)}</time>
+            </p>
+            <TextoOrdenado texto={comentario.observacion ?? ''} />
+          </li>
+        ))}
+      </ol>
+      {comentarios.length > VISIBLES && (
+        <Button variant="outline" size="sm" className="self-start" aria-expanded={todos} onClick={() => setTodos(!todos)}>
+          {todos ? 'Ver menos' : `Ver todos (${comentarios.length})`}
+        </Button>
+      )}
+    </section>
   );
 }
 

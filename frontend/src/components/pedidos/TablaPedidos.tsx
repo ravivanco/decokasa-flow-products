@@ -167,7 +167,7 @@ export function TablaPedidos({ titulo, pedidos, cargando, error, onReintentar, v
                     />
                     {pedido.motivoRetraso && (
                       <p className="mt-1 max-w-56 truncate text-xs" title={pedido.motivoRetraso}>
-                        <span className="text-muted-foreground">Motivo: </span>
+                        <span className="font-medium">Motivo: </span>
                         {pedido.motivoRetraso}
                       </p>
                     )}
@@ -237,7 +237,7 @@ function TarjetasPedidos({ titulo, pedidos, cargando, recorrido, etapasDe }: Pic
             )}
           </div>
           {pedido.motivoRetraso && (
-            <p className="text-xs"><span className="text-muted-foreground">Motivo: </span>{pedido.motivoRetraso}</p>
+            <p className="truncate text-xs" title={pedido.motivoRetraso}><span className="font-medium">Motivo: </span>{pedido.motivoRetraso}</p>
           )}
         </li>
       ))}

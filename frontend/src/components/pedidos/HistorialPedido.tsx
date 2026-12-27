@@ -2,6 +2,7 @@ import {
   ArrowRightLeftIcon,
   ShipIcon,
   CheckIcon,
+  EyeIcon,
   FileUpIcon,
   FlagIcon,
   HistoryIcon,
@@ -30,10 +31,12 @@ import { ciudadDeBodega, type Bodega } from '@/api/esquemas';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { DistintivoUrgencia } from './Distintivos';
+import { MotivoDeEvento, TextoOrdenado } from './MotivoDestacado';
 import { codigoEtapa, formatearFecha, formatearFechaHora, mensajeDeErrorPedido, NOMBRE_EVENTO, nombreRol } from './formato';
 
 // Historial del pedido (requisito 4.2: solo inserción). Del más reciente al más antiguo, como lo devuelve el servidor,
@@ -327,12 +330,26 @@ function Evento({
         {evento.tipo === 'BODEGA_ASIGNADA' && detalle?.bodegaId && <p className="text-sm text-muted-foreground">
           {bodega && bodega.id === detalle.bodegaId ? `Bodega: ${bodega.nombre} · ${ciudadDeBodega(bodega)} (nombre vigente)` : 'Asignación de bodega registrada por el servidor.'}
         </p>}
-        {evento.observacion && (
-          <p className="max-w-prose rounded-md bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap">
-            {(clase === 'rechazo' || clase === 'devolucion') && <span className="font-medium">Motivo: </span>}
-            {evento.observacion}
-          </p>
-        )}
+        {evento.observacion && (clase === 'rechazo' || clase === 'devolucion') ? (
+          // El motivo completo se lee en un diálogo, ordenado; la lista del historial no repite el bloque de texto.
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="outline" size="sm" className="self-start">
+                <EyeIcon data-icon="inline-start" />
+                Ver motivo
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg motion-reduce:animate-none">
+              <DialogHeader>
+                <DialogTitle>Motivo · {NOMBRE_EVENTO[evento.tipo]}</DialogTitle>
+                <DialogDescription className="sr-only">Texto completo del motivo</DialogDescription>
+              </DialogHeader>
+              <MotivoDeEvento evento={evento} tipoFlujo={tipoFlujo} recortar={false} />
+            </DialogContent>
+          </Dialog>
+        ) : evento.observacion ? (
+          <TextoOrdenado texto={evento.observacion} />
+        ) : null}
         {archivos.length > 0 && (
           <ul aria-label="Archivos del evento" className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
             {archivos.map((id) => {
