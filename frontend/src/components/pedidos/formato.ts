@@ -2,6 +2,7 @@ import { CODIGO_RESPUESTA_INVALIDA, esErrorApi } from '@/api/cliente';
 import type { Usuario } from '@/api/esquemas';
 import { mensajeDeError } from '@/api/mensajes';
 import type { AccionEtapa, DefinicionFlujo, EtapaEnLinea, NivelUrgencia, TipoEvento } from '@/api/pedidos';
+import { descripcionFormatos } from '@/lib/formatosArchivo';
 
 // Textos y formatos de las pantallas de pedidos. Las fechas llegan con la zona de Ecuador (-05:00, ADR-0006) y se
 // muestran en esa misma zona, sin depender de la zona del navegador (David trabaja desde China).
@@ -161,8 +162,8 @@ export function mensajeDeErrorPedido(error: unknown, general: string): string {
     return 'El archivo supera el tamaño máximo permitido (100 MiB, valor provisional).';
   }
   if (esErrorApi(error, 'TIPO_ARCHIVO_NO_ACEPTADO')) {
-    // ADR-0026: formatos cerrados; también cuando el contenido no corresponde a la extensión.
-    return 'Formato no admitido o el contenido no corresponde a su extensión. Sube un PDF, un Excel (.xlsx o .xls), un CSV o una imagen JPG o PNG.';
+    // ADR-0026 y ADR-0038: formatos cerrados; también cuando el contenido no corresponde a la extensión o trae macros.
+    return `Formato no admitido, con macros o el contenido no corresponde a su extensión. Sube un archivo ${descripcionFormatos(true)}.`;
   }
   if (esErrorApi(error, 'ARCHIVO_NO_DISPONIBLE')) {
     return 'El archivo no está disponible o está dañado, y el servidor no lo entrega. Avisa al administrador.';

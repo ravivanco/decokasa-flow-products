@@ -38,12 +38,17 @@ public interface GestionarEmbarques {
 
     List<AlertaSimulada> alertasSimuladas(Solicitante solicitante, UUID pedidoId);
 
-    record NuevoBl(String codigo, LocalDate fechaSalida, LocalDate llegadaEstimada, String importadora) {
+    /** @param contenedores opcional, de 1 a 99 (V47, ADR-0038) */
+    record NuevoBl(String codigo, LocalDate fechaSalida, LocalDate llegadaEstimada, String importadora,
+            Integer contenedores) {
     }
 
-    /** @param llegadaOrigen AUTOMATICA vuelve a calcular la llegada; nulo o MANUAL conserva la escrita */
+    /**
+     * @param llegadaOrigen AUTOMATICA vuelve a calcular la llegada; nulo o MANUAL conserva la escrita
+     * @param contenedores reemplaza el valor guardado; nulo lo deja sin dato (V47)
+     */
     record CambioBl(long version, LocalDate fechaSalida, LocalDate llegadaEstimada, String llegadaOrigen,
-            String importadora) {
+            String importadora, Integer contenedores) {
     }
 
     /**
@@ -64,7 +69,7 @@ public interface GestionarEmbarques {
     record Bl(UUID id, String codigo, LocalDate fechaSalida, LocalDate llegadaEstimada, String llegadaOrigen,
             Integer transitoDias, long version, boolean bloqueado, String estado, PackingList packingList,
             List<PackingList> versiones, List<PedidoDelBl> pedidos, List<String> enAprobacionEn,
-            boolean revisionPendiente, Integer aprobadoEnVersion, String importadora) {
+            boolean revisionPendiente, Integer aprobadoEnVersion, String importadora, Integer contenedores) {
     }
 
     record PackingList(UUID id, int version, UUID adjuntoId, String nombre, String subidoPor, Instant subidoEn) {
@@ -78,7 +83,8 @@ public interface GestionarEmbarques {
     }
 
     record FilaEnvio(UUID blId, String codigo, LocalDate fechaSalida, LocalDate llegadaEstimada, String llegadaOrigen,
-            UUID packingListId, int version, String nombreArchivo, List<PedidoDelBl> pedidos, String importadora) {
+            UUID packingListId, int version, String nombreArchivo, List<PedidoDelBl> pedidos, String importadora,
+            Integer contenedores) {
     }
 
     record Decision(String decision, String usuario, String motivo, List<String> blSenalados, Instant decididoEn) {

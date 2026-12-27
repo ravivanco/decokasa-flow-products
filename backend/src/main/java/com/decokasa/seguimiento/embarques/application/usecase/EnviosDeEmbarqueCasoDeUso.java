@@ -36,7 +36,8 @@ public final class EnviosDeEmbarqueCasoDeUso implements EnviosDeEmbarque {
             String codigo) {
         String normalizado = com.decokasa.seguimiento.embarques.domain.CodigoBl.de(codigo).normalizado();
         return repositorio.blPorCodigo(pais, normalizado).map(bl -> new BlEncontrado(bl.id(), bl.codigo(),
-                bl.fechaSalida(), bl.llegadaEstimada(), bl.importadora(), repositorio.pedidosDelBl(bl.id())));
+                bl.fechaSalida(), bl.llegadaEstimada(), bl.importadora(), repositorio.pedidosDelBl(bl.id()),
+                bl.contenedores()));
     }
 
     @Override
