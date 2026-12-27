@@ -30,16 +30,18 @@ public class DiagnosticoArranque {
 
     @EventListener(ApplicationReadyEvent.class)
     public void informar() {
-        String commit = valor("RENDER_GIT_COMMIT", "");
-        boolean enRender = !valor("RENDER", "").isBlank() || !commit.isBlank();
+        String commit = valor("DECOKASA_VERSION", "");
+        // Producción (servidor con dominio público): el retorno de Google o el enlace de recuperación van por https.
+        boolean produccion = valor("decokasa.google.oauth.redirect-uri", "").strip().startsWith("https://")
+                || valor("decokasa.recuperacion.url-base", "").strip().startsWith("https://");
         String destino = valor("decokasa.archivos.destino", "local").strip().toLowerCase(java.util.Locale.ROOT);
         boolean oauth = activo("decokasa.google.oauth.habilitada");
         boolean drive = activo("decokasa.google.drive.habilitada");
         boolean trabajador = activo("decokasa.google.drive.worker.automatico");
         String almacen = valor("decokasa.google.oauth.almacen", "archivo");
 
-        LOG.info("arranque version={} rama={} render={} perfiles={}", commit.isBlank() ? "local"
-                : commit.substring(0, Math.min(7, commit.length())), valor("RENDER_GIT_BRANCH", "-"), enRender,
+        LOG.info("arranque version={} produccion={} perfiles={}", commit.isBlank() ? "local"
+                : commit.substring(0, Math.min(7, commit.length())), produccion,
                 String.join(",", entorno.getActiveProfiles()));
         LOG.info("arranque esquema={} autorizacion_google_guardada={}", esquema(), autorizacionGuardada(almacen));
         LOG.info("arranque archivos destino={} tamano_maximo={} directorio_temporal={}", destino,
@@ -59,9 +61,9 @@ public class DiagnosticoArranque {
                 activo("decokasa.google.gmail.habilitada"), activo("decokasa.google.gmail.worker.automatico"),
                 activo("decokasa.recuperacion.envio-automatico"), activo("decokasa.ia.habilitada"));
 
-        if ("local".equals(destino) && enRender) {
-            LOG.warn("arranque ARCHIVOS_DESTINO=local en Render: los documentos se guardarían en un disco efímero y "
-                    + "quedarían «Copia a Drive pendiente». Configura ARCHIVOS_DESTINO=drive.");
+        if ("local".equals(destino) && produccion) {
+            LOG.warn("arranque ARCHIVOS_DESTINO=local en producción: los documentos quedarían en el disco del servidor "
+                    + "y «Copia a Drive pendiente». Configura ARCHIVOS_DESTINO=drive.");
         }
         if ("drive".equals(destino) && (!oauth || !drive)) {
             LOG.warn("arranque ARCHIVOS_DESTINO=drive con GOOGLE_OAUTH_HABILITADA={} y GOOGLE_DRIVE_HABILITADA={}: "
@@ -81,8 +83,9 @@ public class DiagnosticoArranque {
             LOG.warn("arranque RECUPERACION_ENVIO_AUTOMATICO=true con GOOGLE_OAUTH_HABILITADA={} y "
                     + "GOOGLE_GMAIL_HABILITADA={}: los enlaces de recuperación no se enviarán.", oauth, gmail);
         }
-        if (recuperacion && enRender && valor("decokasa.recuperacion.url-base", "").strip().startsWith("http://")) {
-            LOG.warn("arranque RECUPERACION_URL_BASE usa http en Render: debe ser el dominio público https del frontend.");
+        if (recuperacion && produccion && valor("decokasa.recuperacion.url-base", "").strip().startsWith("http://")) {
+            LOG.warn("arranque RECUPERACION_URL_BASE usa http en producción: debe ser el dominio público https del "
+                    + "frontend.");
         }
         if (oauth && "base".equals(almacen) && (!presente("decokasa.google.oauth.cliente-id")
                 || !presente("decokasa.google.oauth.cliente-secreto") || !presente("decokasa.google.oauth.llave"))) {

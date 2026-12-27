@@ -21,7 +21,7 @@ public interface BuscarPorBl {
     Resultado buscar(Solicitante solicitante, CodigoPais pais, String codigo);
 
     record Resultado(String codigo, CodigoPais pais, LocalDate fechaSalida, LocalDate llegadaEstimada, String importadora,
-            List<PedidoDelBl> pedidos) {
+            List<PedidoDelBl> pedidos, Integer contenedores) {
         public Resultado { pedidos = List.copyOf(pedidos); }
     }
 

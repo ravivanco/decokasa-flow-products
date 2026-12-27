@@ -24,6 +24,7 @@ import { PanelHistorial } from './HistorialPedido';
 import { LineaDeTiempo } from './LineaDeTiempo';
 import { PanelEtapa } from './PanelEtapa';
 import { SeccionEmbarques } from './SeccionEmbarques';
+import { TextoExpandible } from './TextoExpandible';
 import { ResumenEmbarque } from './ResumenEmbarque';
 import { ciudadDeBodega } from '@/api/esquemas';
 import { esPais, NOMBRE_PAIS, usePaisActivo, useSeleccionPais } from '@/pais/PaisProvider';
@@ -230,7 +231,7 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
         </div>
         <p className="font-medium">{detalle.nombre}</p>
         {detalle.descripcion && (
-          <p className="line-clamp-2 max-w-prose whitespace-pre-wrap text-sm text-muted-foreground">{detalle.descripcion}</p>
+          <TextoExpandible texto={detalle.descripcion} lineas={2} className="max-w-prose text-sm text-muted-foreground" />
         )}
         <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
           {!detalle.finalizado && (

@@ -36,7 +36,8 @@ public class EmbarquesSql implements EmbarquesRepositorio {
     private static final String DUPLICADO = "Ese código de BL ya existe. Puedes vincularlo a este pedido.";
     private static final String FILA_BL = """
             select b.id, b.pais_codigo, b.codigo, b.fecha_salida, b.llegada_estimada, b.llegada_origen, b.transito_dias,
-              b.bloqueado_en, b.version, b.packing_list_vigente_id, pl.version as version_pl, b.importadora
+              b.bloqueado_en, b.version, b.packing_list_vigente_id, pl.version as version_pl, b.importadora,
+              b.contenedores
             from embarque_bl b
             left join embarque_bl_packing_list pl on pl.id = b.packing_list_vigente_id
             """;
@@ -67,21 +68,23 @@ public class EmbarquesSql implements EmbarquesRepositorio {
         return new FilaBl(r.getObject("id", UUID.class), CodigoPais.valueOf(r.getString("pais_codigo")),
                 r.getString("codigo"), fecha(r, "fecha_salida"), fecha(r, "llegada_estimada"),
                 r.getString("llegada_origen"), r.getTimestamp("bloqueado_en") != null, r.getLong("version"),
-                r.getObject("packing_list_vigente_id", UUID.class), version, r.getString("importadora"));
+                r.getObject("packing_list_vigente_id", UUID.class), version, r.getString("importadora"),
+                r.getObject("contenedores", Integer.class));
     }
 
     @Override
     public void insertarBl(UUID id, CodigoPais pais, CodigoBl codigo, LocalDate salida, LlegadaEstimada llegada,
-            String importadora, UUID autor, Instant ahora) {
+            String importadora, Integer contenedores, UUID autor, Instant ahora) {
         try {
             sql.update("""
                     insert into embarque_bl (id, pais_codigo, codigo, codigo_normalizado, fecha_salida, llegada_estimada,
-                      llegada_origen, transito_dias, importadora, creado_por, creado_en, actualizado_en)
-                    values (:id, :pais, :codigo, :normalizado, :salida, :llegada, :origen, :transito, :importadora, :autor,
-                      :ahora, :ahora)
+                      llegada_origen, transito_dias, importadora, contenedores, creado_por, creado_en, actualizado_en)
+                    values (:id, :pais, :codigo, :normalizado, :salida, :llegada, :origen, :transito, :importadora,
+                      :contenedores, :autor, :ahora, :ahora)
                     """, fechas(salida, llegada).addValue("id", id).addValue("pais", pais.name())
                     .addValue("codigo", codigo.texto()).addValue("normalizado", codigo.normalizado())
-                    .addValue("autor", autor).addValue("ahora", Timestamp.from(ahora)).addValue("importadora", importadora));
+                    .addValue("autor", autor).addValue("ahora", Timestamp.from(ahora)).addValue("importadora", importadora)
+                    .addValue("contenedores", contenedores, Types.SMALLINT));
         } catch (DuplicateKeyException repetido) {
             throw new DatoDuplicado("codigo", DUPLICADO);
         }
@@ -89,13 +92,15 @@ public class EmbarquesSql implements EmbarquesRepositorio {
 
     @Override
     public boolean actualizarBl(UUID id, long versionEsperada, LocalDate salida, LlegadaEstimada llegada,
-            String importadora, Instant ahora) {
+            String importadora, Integer contenedores, Instant ahora) {
         return sql.update("""
                 update embarque_bl set fecha_salida = :salida, llegada_estimada = :llegada, llegada_origen = :origen,
-                  transito_dias = :transito, importadora = :importadora, actualizado_en = :ahora, version = version + 1
+                  transito_dias = :transito, importadora = :importadora, contenedores = :contenedores,
+                  actualizado_en = :ahora, version = version + 1
                 where id = :id and version = :version
                 """, fechas(salida, llegada).addValue("id", id).addValue("version", versionEsperada)
-                .addValue("ahora", Timestamp.from(ahora)).addValue("importadora", importadora)) == 1;
+                .addValue("ahora", Timestamp.from(ahora)).addValue("importadora", importadora)
+                .addValue("contenedores", contenedores, Types.SMALLINT)) == 1;
     }
 
     private static MapSqlParameterSource fechas(LocalDate salida, LlegadaEstimada llegada) {
@@ -219,7 +224,7 @@ public class EmbarquesSql implements EmbarquesRepositorio {
             bls.add(new GestionarEmbarques.Bl(fila.id(), fila.codigo(), fila.fechaSalida(), fila.llegadaEstimada(),
                     fila.llegadaOrigen(), transito(fila.id()), fila.version(), fila.bloqueado(), estado, vigente,
                     versiones, pedidosVigentes(fila.id()), enAprobacion(fila.id()), pendientes.contains(fila.id()),
-                    versionAprobada(fila.id()), fila.importadora()));
+                    versionAprobada(fila.id()), fila.importadora(), fila.contenedores()));
         }
         return List.copyOf(bls);
     }
@@ -289,7 +294,7 @@ public class EmbarquesSql implements EmbarquesRepositorio {
     private List<GestionarEmbarques.FilaEnvio> filasDelEnvio(UUID envioId) {
         return sql.query("""
                 select eb.bl_id, eb.codigo, eb.fecha_salida, eb.llegada_estimada, eb.llegada_origen, eb.packing_list_id,
-                  pl.version, a.nombre, eb.importadora
+                  pl.version, a.nombre, eb.importadora, eb.contenedores
                 from envio_embarque_bl eb
                 join embarque_bl_packing_list pl on pl.id = eb.packing_list_id
                 join adjunto a on a.id = pl.adjunto_id
@@ -299,7 +304,7 @@ public class EmbarquesSql implements EmbarquesRepositorio {
             return new GestionarEmbarques.FilaEnvio(blId, r.getString("codigo"), fecha(r, "fecha_salida"),
                     fecha(r, "llegada_estimada"), r.getString("llegada_origen"),
                     r.getObject("packing_list_id", UUID.class), r.getInt("version"), r.getString("nombre"),
-                    pedidosDeLaFila(envioId, blId), r.getString("importadora"));
+                    pedidosDeLaFila(envioId, blId), r.getString("importadora"), r.getObject("contenedores", Integer.class));
         });
     }
 
@@ -372,9 +377,9 @@ public class EmbarquesSql implements EmbarquesRepositorio {
                 """, parametros, Integer.class);
         sql.update("""
                 insert into envio_embarque_bl (envio_id, bl_id, codigo, fecha_salida, llegada_estimada, llegada_origen,
-                  packing_list_id, importadora)
+                  packing_list_id, importadora, contenedores)
                 select :id, b.id, b.codigo, b.fecha_salida, b.llegada_estimada, b.llegada_origen, b.packing_list_vigente_id,
-                  b.importadora
+                  b.importadora, b.contenedores
                 from embarque_bl b join embarque_bl_pedido v on v.bl_id = b.id
                 where v.pedido_id = :pedido and v.desvinculado_en is null
                 """, parametros);

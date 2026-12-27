@@ -35,6 +35,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { cn } from '@/lib/utils';
 import { useAbridorDocumentos } from './DocumentosPedido';
 import { codigoEtapa, formatearFecha, formatearFechaHora, mensajeDeErrorPedido, nombreRol } from './formato';
+import { TextoExpandible } from './TextoExpandible';
 
 // Cronograma del pedido (paso 5.3; ADR-0030). Todo lo calcula el servidor con el calendario del país; aquí no se suma
 // ninguna fecha. Se distinguen tres cosas: la planificación original (guardada al crear el pedido o reconstruida si es
@@ -519,7 +520,7 @@ function PanelHitos({
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-4">
-          {pedido.descripcion && <p className="line-clamp-4 text-sm whitespace-pre-wrap text-muted-foreground">{pedido.descripcion}</p>}
+          {pedido.descripcion && <TextoExpandible texto={pedido.descripcion} lineas={4} className="text-sm text-muted-foreground" />}
           {seleccion?.modo === 'etapa' && seleccion.motivo && (
             <p className="rounded-md bg-estado-aviso-fondo px-3 py-2 text-sm text-estado-aviso">
               <span className="font-medium">Motivo de la demora: </span>

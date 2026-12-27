@@ -42,6 +42,8 @@ const esquemaBl = z.object({
   revisionPendiente: z.boolean(),
   aprobadoEnVersion: z.number().int().nullable(),
   importadora: z.string().nullish(),
+  // V47 (ADR-0038): opcional, de 1 a 99.
+  contenedores: z.number().int().nullish(),
 });
 export type Bl = z.infer<typeof esquemaBl>;
 
@@ -63,6 +65,7 @@ const esquemaEnvio = z.object({
     nombreArchivo: z.string(),
     pedidos: z.array(esquemaPedidoDelBl),
     importadora: z.string().nullish(),
+    contenedores: z.number().int().nullish(),
   })),
   decisiones: z.array(z.object({
     decision: z.enum(['APROBADA', 'RECHAZADA']),
@@ -126,6 +129,7 @@ const esquemaBusquedaBl = z.object({
   fechaSalida: z.string().nullable(),
   llegadaEstimada: z.string().nullable(),
   importadora: z.string().nullish(),
+  contenedores: z.number().int().nullish(),
   pedidos: z.array(z.object({
     id: z.string(),
     numero: z.string(),
@@ -197,13 +201,14 @@ export function useMutacionesEmbarques(pedidoId: string) {
   return {
     crear: useMutation({
       mutationFn: (datos: { codigo: string; fechaSalida: string | null; llegadaEstimada: string | null;
-        importadora: string | null }) =>
+        importadora: string | null; contenedores: number | null }) =>
         llamar('', 'POST', datos),
       ...opciones,
     }),
     actualizar: useMutation({
       mutationFn: ({ blId, ...datos }: { blId: string; version: number; fechaSalida: string | null;
-        llegadaEstimada: string | null; llegadaOrigen: string | null; importadora: string | null }) =>
+        llegadaEstimada: string | null; llegadaOrigen: string | null; importadora: string | null;
+        contenedores: number | null }) =>
         llamar(`/${blId}`, 'PATCH', datos),
       ...opciones,
     }),

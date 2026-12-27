@@ -43,11 +43,11 @@ public class EmbarquesController {
     }
 
     public record SolicitudBl(@NotBlank @Size(max = 200) String codigo, LocalDate fechaSalida,
-            LocalDate llegadaEstimada, @Size(max = 100) String importadora) {
+            LocalDate llegadaEstimada, @Size(max = 100) String importadora, Integer contenedores) {
     }
 
     public record CambioBl(@NotNull Long version, LocalDate fechaSalida, LocalDate llegadaEstimada,
-            @Size(max = 20) String llegadaOrigen, @Size(max = 100) String importadora) {
+            @Size(max = 20) String llegadaOrigen, @Size(max = 100) String importadora, Integer contenedores) {
     }
 
     public record SolicitudPackingList(@NotNull UUID adjuntoId) {
@@ -69,7 +69,7 @@ public class EmbarquesController {
     public GestionarEmbarques.Vista crear(@AuthenticationPrincipal Jwt token, @PathVariable UUID pedidoId,
             @Valid @RequestBody SolicitudBl solicitud) {
         return embarques.crear(SolicitantesWeb.de(token), pedidoId, new GestionarEmbarques.NuevoBl(solicitud.codigo(),
-                solicitud.fechaSalida(), solicitud.llegadaEstimada(), solicitud.importadora()));
+                solicitud.fechaSalida(), solicitud.llegadaEstimada(), solicitud.importadora(), solicitud.contenedores()));
     }
 
     @PatchMapping("/embarques/{blId}")
@@ -77,7 +77,7 @@ public class EmbarquesController {
             @PathVariable UUID blId, @Valid @RequestBody CambioBl cambio) {
         return embarques.actualizar(SolicitantesWeb.de(token), pedidoId, blId, new GestionarEmbarques.CambioBl(
                 cambio.version(), cambio.fechaSalida(), cambio.llegadaEstimada(), cambio.llegadaOrigen(),
-                cambio.importadora()));
+                cambio.importadora(), cambio.contenedores()));
     }
 
     @PostMapping("/embarques/{blId}/packing-list")

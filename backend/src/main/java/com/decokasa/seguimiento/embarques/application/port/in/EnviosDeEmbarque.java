@@ -64,7 +64,7 @@ public interface EnviosDeEmbarque {
 
     /** @param llegadaEstimada nula si todavía no tiene fecha de salida */
     record BlEncontrado(UUID id, String codigo, java.time.LocalDate fechaSalida, java.time.LocalDate llegadaEstimada,
-            String importadora, List<UUID> pedidos) {
+            String importadora, List<UUID> pedidos, Integer contenedores) {
         public BlEncontrado { pedidos = List.copyOf(pedidos); }
     }
 }

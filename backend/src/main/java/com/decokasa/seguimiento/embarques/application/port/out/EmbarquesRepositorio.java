@@ -16,7 +16,7 @@ public interface EmbarquesRepositorio {
     /** Lo necesario para decidir sobre un BL. @param packingListVigente nulo si no tiene */
     record FilaBl(UUID id, CodigoPais pais, String codigo, LocalDate fechaSalida, LocalDate llegadaEstimada,
             String llegadaOrigen, boolean bloqueado, long version, UUID packingListVigente,
-            Integer versionPackingList, String importadora) {
+            Integer versionPackingList, String importadora, Integer contenedores) {
     }
 
     record AdjuntoDelPedido(UUID id, UUID pedidoId, int etapa, UUID entradaId, String tipoDocumento, String nombre) {
@@ -39,11 +39,11 @@ public interface EmbarquesRepositorio {
 
     /** @throws com.decokasa.seguimiento.compartido.domain.DatoDuplicado si el código ya existe en el país */
     void insertarBl(UUID id, CodigoPais pais, CodigoBl codigo, LocalDate salida, LlegadaEstimada llegada,
-            String importadora, UUID autor, Instant ahora);
+            String importadora, Integer contenedores, UUID autor, Instant ahora);
 
     /** @return falso si la versión ya no es la vigente */
     boolean actualizarBl(UUID id, long versionEsperada, LocalDate salida, LlegadaEstimada llegada, String importadora,
-            Instant ahora);
+            Integer contenedores, Instant ahora);
 
     boolean vinculado(UUID blId, UUID pedidoId);
 

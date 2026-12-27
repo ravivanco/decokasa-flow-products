@@ -26,11 +26,11 @@ public class BusquedaBlController {
         return new Respuesta(r.codigo(), r.pais().name(), r.fechaSalida() == null ? null : r.fechaSalida().toString(),
                 r.llegadaEstimada() == null ? null : r.llegadaEstimada().toString(), r.importadora(),
                 r.pedidos().stream().map(p -> new Pedido(p.id().toString(), p.numero(), p.nombre(), p.tipoFlujo(),
-                        p.etapaActual(), p.nombreEtapaActual(), p.finalizado())).toList());
+                        p.etapaActual(), p.nombreEtapaActual(), p.finalizado())).toList(), r.contenedores());
     }
 
     public record Respuesta(String codigo, String pais, String fechaSalida, String llegadaEstimada, String importadora,
-            List<Pedido> pedidos) {
+            List<Pedido> pedidos, Integer contenedores) {
     }
 
     public record Pedido(String id, String numero, String nombre, String tipoFlujo, int etapaActual,

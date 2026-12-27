@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Bóveda en PostgreSQL (ADR-0034, Render + Supabase): una fila de {@code credencial_google} con el contenedor
+ * Bóveda en PostgreSQL (ADR-0034, la de producción): una fila de {@code credencial_google} con el contenedor
  * AES-256-GCM. La llave llega por variable de entorno y nunca se guarda en la base. Sin transacción larga ni bloqueo de
  * fila durante la red: la renovación escribe con {@code version} condicional; si otro proceso renovó antes, se usa lo
  * que él guardó. Mismas reglas que la bóveda local ({@link ReglasTokensGoogle}).
