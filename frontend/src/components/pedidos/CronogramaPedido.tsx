@@ -35,7 +35,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { cn } from '@/lib/utils';
 import { useAbridorDocumentos } from './DocumentosPedido';
 import { codigoEtapa, formatearFecha, formatearFechaHora, mensajeDeErrorPedido, nombreRol } from './formato';
-import { TextoExpandible } from './TextoExpandible';
+import { MotivoDestacado } from './MotivoDestacado';
 
 // Cronograma del pedido (paso 5.3; ADR-0030). Todo lo calcula el servidor con el calendario del país; aquí no se suma
 // ninguna fecha. Se distinguen tres cosas: la planificación original (guardada al crear el pedido o reconstruida si es
@@ -60,7 +60,7 @@ interface Hito {
 }
 
 /** Lo que muestra el panel lateral: los hitos de un día o los de una etapa (desde una alerta). */
-type Seleccion = { modo: 'dia'; fecha: string } | { modo: 'etapa'; numero: number; motivo?: string };
+type Seleccion = { modo: 'dia'; fecha: string } | { modo: 'etapa'; numero: number };
 
 const ESTADO: Record<EstadoCronograma, { texto: string; icono: LucideIcon; tono: string }> = {
   REAL: { texto: 'Real', icono: CircleCheckIcon, tono: 'text-estado-ok' },
@@ -169,8 +169,8 @@ function Contenido({ datos, pedido, etapaLlegada, onIrAEtapa }: { datos: Cronogr
               <AlertaHito
                 icono={TruckIcon}
                 titulo={`Demora reportada · nueva llegada estimada ${formatearFecha(pedido.demoraAduana.nuevaFechaEstimadaLlegada)}`}
-                texto={pedido.demoraAduana.motivo}
-                onAbrir={() => setSeleccion({ modo: 'etapa', numero: etapaLlegada, motivo: pedido.demoraAduana?.motivo })}
+                texto=""
+                onAbrir={() => setSeleccion({ modo: 'etapa', numero: etapaLlegada })}
               />
             </li>
           )}
@@ -338,7 +338,7 @@ function AlertaHito({ icono: Icono, titulo, texto, onAbrir }: { icono: LucideIco
         <Icono aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-estado-aviso" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <AlertTitle>{titulo}</AlertTitle>
-          <AlertDescription className="line-clamp-2">{texto}</AlertDescription>
+          {texto && <AlertDescription className="line-clamp-2">{texto}</AlertDescription>}
         </div>
       </div>
       <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={onAbrir}>
@@ -520,13 +520,6 @@ function PanelHitos({
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-4">
-          {pedido.descripcion && <TextoExpandible texto={pedido.descripcion} lineas={4} className="text-sm text-muted-foreground" />}
-          {seleccion?.modo === 'etapa' && seleccion.motivo && (
-            <p className="rounded-md bg-estado-aviso-fondo px-3 py-2 text-sm text-estado-aviso">
-              <span className="font-medium">Motivo de la demora: </span>
-              <span className="text-foreground">{seleccion.motivo}</span>
-            </p>
-          )}
           {etapas.map((etapa) => (
             <DetalleEtapa
               key={etapa.numero}
@@ -615,14 +608,18 @@ function DetalleEtapa({
         {enLinea?.entrada && (
           <div><dt className="text-xs text-muted-foreground">Entrada a la etapa</dt><dd className="tabular-nums">{formatearFechaHora(enLinea.entrada)}</dd></div>
         )}
-        {actual && pedido.motivoRetraso && (
-          <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Motivo del retraso</dt><dd>{pedido.motivoRetraso}</dd></div>
-        )}
-        {llegada && pedido.demoraAduana && (
-          <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Motivo de la demora</dt>
-            <dd>{pedido.demoraAduana.motivo} <span className="text-muted-foreground">({pedido.demoraAduana.reportadaPor.nombre}, {formatearFechaHora(pedido.demoraAduana.reportadaEn)})</span></dd></div>
-        )}
       </dl>
+      {/* El motivo del retraso se lee en el panel de la etapa; aquí solo la demora, que mueve la llegada. */}
+      {llegada && pedido.demoraAduana && (
+        <MotivoDestacado
+          tipo="Motivo de la demora"
+          icono={TruckIcon}
+          autor={pedido.demoraAduana.reportadaPor.nombre}
+          fecha={pedido.demoraAduana.reportadaEn}
+          detalle={`Nueva llegada estimada: ${formatearFecha(pedido.demoraAduana.nuevaFechaEstimadaLlegada)}`}
+          texto={pedido.demoraAduana.motivo}
+        />
+      )}
       {relacionados.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="text-xs font-medium text-muted-foreground">Documentos de la etapa</p>

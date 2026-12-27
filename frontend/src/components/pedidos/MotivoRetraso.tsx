@@ -9,6 +9,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Textarea } from '@/components/ui/textarea';
 import { useBorrador } from './borradores';
 import { mensajeDeErrorPedido } from './formato';
+import { TextoOrdenado } from './MotivoDestacado';
 
 // Motivo del retraso de la etapa actual (requisito 4.2 #16; F5-D3, provisional del equipo). Se ve mientras haya un
 // vencimiento activo (etapa o urgencia, según el servidor) o un motivo vigente. Lo registra o corrige quien puede
@@ -81,9 +82,7 @@ export function MotivoRetraso({ pedido, etapa, puedeEditar }: Props) {
               : 'Venció el plazo de la urgencia.'}
         </p>
       )}
-      <p className="max-w-prose text-sm whitespace-pre-wrap">
-        {vigente ?? <span className="text-muted-foreground">Sin motivo registrado.</span>}
-      </p>
+      {vigente ? <TextoOrdenado texto={vigente} /> : <p className="text-sm">Sin motivo registrado.</p>}
       {editable ? (
         <form noValidate onSubmit={guardar} className="flex flex-col gap-3">
           <Field data-invalid={error ? true : undefined}>

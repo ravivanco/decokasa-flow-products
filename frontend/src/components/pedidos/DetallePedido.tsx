@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, BotIcon, CalendarRangeIcon, ChevronDownIcon, RotateCwIcon } from 'lucide-react';
+import { ArrowLeftIcon, BotIcon, CalendarRangeIcon, ChevronDownIcon, RotateCwIcon, TruckIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { usePausarActualizacion } from '@/api/actualizacion';
@@ -24,7 +24,8 @@ import { PanelHistorial } from './HistorialPedido';
 import { LineaDeTiempo } from './LineaDeTiempo';
 import { PanelEtapa } from './PanelEtapa';
 import { SeccionEmbarques } from './SeccionEmbarques';
-import { TextoExpandible } from './TextoExpandible';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { MotivoDestacado, TextoOrdenado } from './MotivoDestacado';
 import { ResumenEmbarque } from './ResumenEmbarque';
 import { ciudadDeBodega } from '@/api/esquemas';
 import { esPais, NOMBRE_PAIS, usePaisActivo, useSeleccionPais } from '@/pais/PaisProvider';
@@ -230,9 +231,7 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
           )}
         </div>
         <p className="font-medium">{detalle.nombre}</p>
-        {detalle.descripcion && (
-          <TextoExpandible texto={detalle.descripcion} lineas={2} className="max-w-prose text-sm text-muted-foreground" />
-        )}
+        {detalle.descripcion && <DescripcionPedido texto={detalle.descripcion} />}
         <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
           {!detalle.finalizado && (
             <div className="flex gap-1"><dt className="sr-only">Etapa actual</dt>
@@ -246,10 +245,14 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
             <dd><span className="tabular-nums">{formatearFechaHora(detalle.creadoEn)}</span> · {detalle.creadoPor.nombre}</dd></div>
           {detalle.incluyeProductosNuevos && <div><dd>Incluye productos nuevos</dd></div>}
         </dl>
+        {/* Solo el aviso; el motivo completo va una vez, junto al panel de la etapa. */}
         {detalle.demoraAduana && !detalle.finalizado && (
-          <p className="rounded-md bg-estado-aviso-fondo px-3 py-2 text-sm text-estado-aviso">
-            Demora reportada · nueva llegada estimada {formatearFecha(detalle.demoraAduana.nuevaFechaEstimadaLlegada)}:{' '}
-            <span className="text-foreground">{detalle.demoraAduana.motivo}</span>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-estado-aviso">
+            <TruckIcon aria-hidden="true" className="size-4 shrink-0" />
+            Demora reportada · nueva llegada estimada {formatearFecha(detalle.demoraAduana.nuevaFechaEstimadaLlegada)}
+            <Button variant="link" size="sm" className="px-0" asChild>
+              <a href="#motivo-demora">Ver motivo</a>
+            </Button>
           </p>
         )}
       </header>
@@ -314,6 +317,17 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
             onReasignar={() => setReasignando(true)}
             enfocada={foco !== null}
           />
+          {detalle.demoraAduana && (
+            <MotivoDestacado
+              id="motivo-demora"
+              tipo="Motivo de la demora"
+              icono={TruckIcon}
+              autor={detalle.demoraAduana.reportadaPor.nombre}
+              fecha={detalle.demoraAduana.reportadaEn}
+              detalle={`Nueva llegada estimada: ${formatearFecha(detalle.demoraAduana.nuevaFechaEstimadaLlegada)}`}
+              texto={detalle.demoraAduana.motivo}
+            />
+          )}
           {conLlegada && conDatosDeLlegada && (
             <section aria-label="Llegada y bodega" className="rounded-lg border bg-card px-4 py-3">
               <dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -322,11 +336,6 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
                 <div><dt className="text-xs text-muted-foreground">Bodega</dt>
                   <dd className="font-medium">{detalle.bodega ? `${detalle.bodega.nombre} · ${ciudadDeBodega(detalle.bodega)}${detalle.bodega.activa ? '' : ' · inactiva para nuevas asignaciones'}` : 'Sin bodega asignada'}</dd></div>
               </dl>
-              {detalle.demoraAduana && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Demora reportada por {detalle.demoraAduana.reportadaPor.nombre} · {formatearFechaHora(detalle.demoraAduana.reportadaEn)}
-                </p>
-              )}
             </section>
           )}
         </div>
@@ -353,5 +362,29 @@ function ContenidoDetalle({ pedidoId }: { pedidoId: string }) {
         <DialogoReasignar pedido={detalle} etapa={actual} onCerrar={() => setReasignando(false)} />
       )}
     </section>
+  );
+}
+
+/** Descripción del pedido: cerrada muestra el primer párrafo; abierta, el texto completo ordenado en lista si la trae. */
+function DescripcionPedido({ texto }: { texto: string }) {
+  const [abierta, setAbierta] = useState(false);
+  const limpio = texto.trim();
+  const primero = limpio.split(/\n\s*\n/)[0];
+  // shortcut: «corta» se decide por caracteres y no midiendo; una descripción breve no necesita el desplegable.
+  if (primero === limpio && limpio.length <= 160) return <p className="max-w-prose text-sm">{limpio}</p>;
+  return (
+    <Collapsible open={abierta} onOpenChange={setAbierta} className="flex max-w-prose flex-col items-start gap-1">
+      {!abierta && <p className="line-clamp-2 text-sm whitespace-pre-wrap">{primero}</p>}
+      <CollapsibleContent>
+        <TextoOrdenado texto={limpio} recortar={false} />
+      </CollapsibleContent>
+      <CollapsibleTrigger asChild>
+        <Button variant="link" size="sm" className="px-0">
+          {abierta ? 'Ocultar la descripción' : 'Ver la descripción completa'}
+          <ChevronDownIcon data-icon="inline-end" aria-hidden="true"
+            className={abierta ? 'rotate-180 motion-safe:transition-transform' : 'motion-safe:transition-transform'} />
+        </Button>
+      </CollapsibleTrigger>
+    </Collapsible>
   );
 }
