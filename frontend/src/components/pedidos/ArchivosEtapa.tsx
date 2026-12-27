@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { descripcionFormatos, formatosAceptados } from '@/lib/formatosArchivo';
 import { cn } from '@/lib/utils';
 import { formatearFechaHora, formatearTamano, mensajeDeErrorPedido } from './formato';
 
@@ -21,13 +22,6 @@ import { formatearFechaHora, formatearTamano, mensajeDeErrorPedido } from './for
 
 /** Límite provisional del equipo (100 MiB por archivo), pendiente del cliente. El servidor lo vuelve a comprobar. */
 const TAMANO_MAXIMO = 100 * 1024 * 1024;
-/**
- * Formatos admitidos (ADR-0026): solo ayuda al elegir. El servidor decide por la extensión, el tipo y el contenido, y
- * responde 415 TIPO_ARCHIVO_NO_ACEPTADO si no corresponde.
- */
-const FORMATOS_ACEPTADOS = '.pdf,.xlsx,.xls,.csv,.jpg,.jpeg,.png';
-// V42 (2026-11-29): en las etapas que los admiten (Codificación) también ZIP y RAR. El servidor vuelve a decidirlo.
-const FORMATOS_CON_COMPRIMIDOS = `${FORMATOS_ACEPTADOS},.zip,.rar`;
 const OTRO = '__otro__';
 
 interface Props {
@@ -236,11 +230,9 @@ function FormularioSubida({
   tiposSugeridos: string[];
   admiteComprimidos: boolean;
 }) {
-  const formatos = admiteComprimidos ? FORMATOS_CON_COMPRIMIDOS : FORMATOS_ACEPTADOS;
-  const extensiones = formatos.split(',');
-  const descripcionFormatos = admiteComprimidos
-    ? 'PDF, Excel (.xlsx o .xls), CSV, JPG, PNG, ZIP o RAR'
-    : 'PDF, Excel (.xlsx o .xls), CSV, JPG o PNG';
+  const extensiones = formatosAceptados(admiteComprimidos);
+  const formatos = extensiones.join(',');
+  const descripcion = descripcionFormatos(admiteComprimidos);
   const subir = useCargaArchivo();
   const control = useRef<AbortController | null>(null);
   const [progreso, setProgreso] = useState<ProgresoCarga | null>(null);
@@ -270,9 +262,7 @@ function FormularioSubida({
     }
     const nombre = elegido?.name.toLowerCase() ?? '';
     if (elegido && !extensiones.some((extension) => nombre.endsWith(extension))) {
-      setError(admiteComprimidos
-        ? 'Formato no admitido. Sube un PDF, un Excel (.xlsx o .xls), un CSV, una imagen JPG o PNG, o un ZIP o RAR.'
-        : 'Formato no admitido. Sube un PDF, un Excel (.xlsx o .xls), un CSV o una imagen JPG o PNG.');
+      setError(`Formato no admitido. Sube un archivo ${descripcion}.`);
       setArchivo(null);
       return;
     }
@@ -374,7 +364,7 @@ function FormularioSubida({
             aria-describedby={`${ids}-ayuda`}
           />
           <FieldDescription id={`${ids}-ayuda`}>
-            {descripcionFormatos}, hasta 100 MiB.
+            {descripcion}, hasta 100 MiB.
           </FieldDescription>
         </Field>
       </FieldGroup>

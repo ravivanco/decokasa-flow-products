@@ -72,6 +72,9 @@ export function BuscarPorBl() {
             {resultado.importadora && (
               <div className="flex gap-1"><dt className="text-muted-foreground">Proveedor</dt><dd>{resultado.importadora}</dd></div>
             )}
+            {resultado.contenedores != null && (
+              <div className="flex gap-1"><dt className="text-muted-foreground">Contenedores</dt><dd className="tabular-nums">{resultado.contenedores}</dd></div>
+            )}
           </dl>
           {resultado.pedidos.length === 0 ? (
             <p className="text-sm text-muted-foreground">Este BL no tiene pedidos que puedas ver.</p>

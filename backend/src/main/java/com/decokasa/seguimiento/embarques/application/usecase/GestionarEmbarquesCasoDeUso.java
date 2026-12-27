@@ -69,8 +69,8 @@ public final class GestionarEmbarquesCasoDeUso implements GestionarEmbarques {
         Instant ahora = reloj.ahora();
         UUID id = UUID.randomUUID();
         UUID autor = gestion.actor().usuarioId();
-        repositorio.insertarBl(id, pais, codigo, nuevo.fechaSalida(), llegada, importadora(nuevo.importadora()), autor,
-                ahora);
+        repositorio.insertarBl(id, pais, codigo, nuevo.fechaSalida(), llegada, importadora(nuevo.importadora()),
+                contenedores(nuevo.contenedores()), autor, ahora);
         repositorio.vincular(id, pedidoId, autor, ahora);
         publicar(gestion.pedido(), gestion.actor(), ahora, "BL " + codigo.texto() + " guardado.", false);
         return vista(solicitante, gestion.pedido());
@@ -90,7 +90,8 @@ public final class GestionarEmbarquesCasoDeUso implements GestionarEmbarques {
         // El proveedor que ya tenía el BL se conserva aunque se haya eliminado de la lista después (V44).
         String proveedor = cambio.importadora() != null && cambio.importadora().strip().equals(bl.importadora())
                 ? bl.importadora() : importadora(cambio.importadora());
-        if (!repositorio.actualizarBl(blId, cambio.version(), cambio.fechaSalida(), llegada, proveedor, ahora)) {
+        if (!repositorio.actualizarBl(blId, cambio.version(), cambio.fechaSalida(), llegada, proveedor,
+                contenedores(cambio.contenedores()), ahora)) {
             throw new VersionDesactualizada("Otra persona cambió este BL. Vuelve a cargarlo.");
         }
         registrarEnPedidos(blId, gestion.actor(), ahora, "BL " + bl.codigo() + ": salida " + cambio.fechaSalida()
@@ -253,6 +254,14 @@ public final class GestionarEmbarquesCasoDeUso implements GestionarEmbarques {
      * Proveedor del BL (V44, 2026-11-29; antes «Importadora», fija en DECOKASA o Latinoamérica): uno de la lista que
      * mantiene la admin, guardado con su nombre; vacío hasta elegirlo. El código antiguo LATINOAMERICA sigue valiendo.
      */
+    /** Contenedores del BL (V47, ADR-0038): opcional, de 1 a 99. */
+    private static Integer contenedores(Integer valor) {
+        if (valor != null && (valor < 1 || valor > 99)) {
+            throw new DatoInvalido("contenedores", "Indica entre 1 y 99 contenedores, o déjalo vacío.");
+        }
+        return valor;
+    }
+
     private String importadora(String valor) {
         if (valor == null || valor.isBlank()) {
             return null;

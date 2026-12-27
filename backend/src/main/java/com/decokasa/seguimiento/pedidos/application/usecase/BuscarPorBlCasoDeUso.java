@@ -57,7 +57,8 @@ public final class BuscarPorBlCasoDeUso implements BuscarPorBl {
                 .map(this::resumen)
                 .sorted(Comparator.comparing(PedidoDelBl::numero))
                 .toList();
-        return new Resultado(bl.codigo(), pais, bl.fechaSalida(), bl.llegadaEstimada(), bl.importadora(), pedidos);
+        return new Resultado(bl.codigo(), pais, bl.fechaSalida(), bl.llegadaEstimada(), bl.importadora(), pedidos,
+                bl.contenedores());
     }
 
     private PedidoDelBl resumen(Pedido pedido) {

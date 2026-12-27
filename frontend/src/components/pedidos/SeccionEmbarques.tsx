@@ -15,13 +15,15 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AprobacionEmbarque } from './AprobacionEmbarque';
 import { formatearFecha, formatearFechaHora } from './formato';
+import { formatosAceptados } from '@/lib/formatosArchivo';
 
 // Sección de embarques del pedido: resumen, BL, envíos y alertas simuladas. Cada BL se guarda por separado. Primero se
 // guarda el BL y después su Packing List, con la carga reanudable: un fallo al finalizar deja el BL guardado y se
 // reintenta con el mismo archivo sin duplicar el adjunto.
 
 const TIPO_PACKING_LIST = 'Packing List';
-export const EXTENSIONES_ACEPTADAS = ['.pdf', '.xlsx', '.xls', '.csv', '.jpg', '.jpeg', '.png'];
+// ADR-0038: Packing List y checklist con los mismos formatos que cualquier etapa (comprimidos incluidos desde V46).
+export const EXTENSIONES_ACEPTADAS = formatosAceptados(true);
 
 export function mensajeDeCarga(fallo: unknown): string {
   if (fallo instanceof DOMException && fallo.name === 'AbortError') return 'La carga se pausó. Reinténtala con el mismo archivo.';
@@ -39,8 +41,25 @@ interface Borrador {
   salida: string;
   archivo: File | null;
   importadora: string;
+  contenedores: string;
   error: string | null;
   duplicado: boolean;
+}
+
+/** Texto del campo a número para la API: vacío es «sin dato». El servidor valida el rango (V47). */
+const aContenedores = (texto: string) => (texto.trim() === '' ? null : Number(texto));
+
+// V47 (ADR-0038, reunión del 2026-12-18): cuántos contenedores lleva el BL. Opcional.
+function CampoContenedores({ id, valor, editable, onCambiar }: {
+  id: string; valor: string; editable: boolean; onCambiar: (valor: string) => void;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>Contenedores</FieldLabel>
+      <Input id={id} type="number" inputMode="numeric" min={1} max={99} step={1} value={valor} disabled={!editable}
+        onChange={(evento) => onCambiar(evento.target.value)} />
+    </Field>
+  );
 }
 
 // V44 (2026-11-29): «Importadora» pasa a «Proveedor», elegido de la lista que mantiene la admin.
@@ -139,6 +158,7 @@ function Resumen({ pedido, vista, tabla }: { pedido: PedidoDetalle; vista: Vista
             <thead><tr className="border-b text-left text-muted-foreground">
               <th scope="col" className="py-1.5 pr-3 font-medium">BL</th>
               <th scope="col" className="py-1.5 pr-3 font-medium">Proveedor</th>
+              <th scope="col" className="py-1.5 pr-3 font-medium">Contenedores</th>
               <th scope="col" className="py-1.5 pr-3 font-medium">Estado del embarque</th>
               <th scope="col" className="py-1.5 pr-3 font-medium">Salida</th>
               <th scope="col" className="py-1.5 pr-3 font-medium">Llegada estimada</th>
@@ -148,6 +168,7 @@ function Resumen({ pedido, vista, tabla }: { pedido: PedidoDetalle; vista: Vista
                 <tr key={bl.id} className="border-b last:border-0">
                   <td className="py-1.5 pr-3 font-medium">{bl.codigo}</td>
                   <td className="py-1.5 pr-3">{nombreProveedor(bl.importadora)}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">{bl.contenedores ?? '—'}</td>
                   <td className="py-1.5 pr-3"><Badge variant="outline">{estadoEmbarque(bl, hoy)}</Badge></td>
                   <td className="py-1.5 pr-3 tabular-nums">{bl.fechaSalida ? formatearFecha(bl.fechaSalida) : '—'}</td>
                   <td className="py-1.5 pr-3 tabular-nums">{bl.llegadaEstimada ? formatearFecha(bl.llegadaEstimada) : 'Llegada por definir'}</td>
@@ -169,7 +190,7 @@ function Bloques({ pedido, etapa, vista }: { pedido: PedidoDetalle; etapa: Etapa
   // Archivo elegido al crear el BL: su bloque guardado empieza la carga solo.
   const [iniciales, setIniciales] = useState<Record<string, File>>({});
 
-  const nuevo = (): Borrador => ({ clave: secuencia.current++, codigo: '', salida: '', archivo: null, importadora: '', error: null, duplicado: false });
+  const nuevo = (): Borrador => ({ clave: secuencia.current++, codigo: '', salida: '', archivo: null, importadora: '', contenedores: '', error: null, duplicado: false });
   const cambiar = (clave: number, cambios: Partial<Borrador>) =>
     setBorradores((actuales) => actuales.map((b) => (b.clave === clave ? { ...b, ...cambios } : b)));
 
@@ -178,7 +199,7 @@ function Bloques({ pedido, etapa, vista }: { pedido: PedidoDetalle; etapa: Etapa
     try {
       // La llegada la calcula el servidor desde la salida (2026-11-29).
       const resultado = await mutaciones.crear.mutateAsync({ codigo: borrador.codigo, fechaSalida: borrador.salida || null,
-        llegadaEstimada: null, importadora: borrador.importadora || null });
+        llegadaEstimada: null, importadora: borrador.importadora || null, contenedores: aContenedores(borrador.contenedores) });
       const creado = resultado.bls.find((bl) => bl.codigo === borrador.codigo.trim());
       if (creado && borrador.archivo) setIniciales((actuales) => ({ ...actuales, [creado.id]: borrador.archivo as File }));
       setBorradores((actuales) => actuales.filter((b) => b.clave !== borrador.clave));
@@ -237,6 +258,8 @@ function Bloques({ pedido, etapa, vista }: { pedido: PedidoDetalle; etapa: Etapa
             )}
             <SelectorProveedor id={`importadora-${borrador.clave}`} valor={borrador.importadora} editable
               onCambiar={(valor) => cambiar(borrador.clave, { importadora: valor })} />
+            <CampoContenedores id={`contenedores-${borrador.clave}`} valor={borrador.contenedores} editable
+              onCambiar={(valor) => cambiar(borrador.clave, { contenedores: valor })} />
             <Field>
               <FieldLabel htmlFor={`archivo-${borrador.clave}`}>Packing List</FieldLabel>
               <Input id={`archivo-${borrador.clave}`} type="file" accept={EXTENSIONES_ACEPTADAS.join(',')}
@@ -302,6 +325,7 @@ function BloqueBl({ pedido, etapa, vista, bl, inicial }: {
   const mutaciones = useMutacionesEmbarques(pedido.id);
   const [salida, setSalida] = useState(bl.fechaSalida ?? '');
   const [importadora, setImportadora] = useState(bl.importadora ?? '');
+  const [contenedores, setContenedores] = useState(bl.contenedores == null ? '' : String(bl.contenedores));
   const [anadiendo, setAnadiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editable = vista.puedeEditar && !bl.bloqueado;
@@ -314,7 +338,7 @@ function BloqueBl({ pedido, etapa, vista, bl, inicial }: {
     mutaciones.actualizar.mutate(
       // La llegada siempre la calcula el servidor desde la salida (2026-11-29); también corrige una manual anterior.
       { blId: bl.id, version: bl.version, fechaSalida: salida || null, llegadaEstimada: null,
-        llegadaOrigen: 'AUTOMATICA', importadora: importadora || null },
+        llegadaOrigen: 'AUTOMATICA', importadora: importadora || null, contenedores: aContenedores(contenedores) },
       { onSuccess: () => toast.success(`BL ${bl.codigo} actualizado.`), onError: (fallo) => setError(mensaje(fallo)) },
     );
   }
@@ -337,6 +361,7 @@ function BloqueBl({ pedido, etapa, vista, bl, inicial }: {
         <p className="text-xs text-muted-foreground">En revisión en {otros.join(', ')}.</p>
       )}
       <SelectorProveedor id={`importadora-${bl.id}`} valor={importadora} editable={editable} onCambiar={setImportadora} />
+      <CampoContenedores id={`contenedores-${bl.id}`} valor={contenedores} editable={editable} onCambiar={setContenedores} />
       <PackingListDelBl pedido={pedido} etapa={etapa} bl={bl} editable={editable} inicial={inicial} />
       <FechasBl idBase={bl.id} salida={salida} llegadaGuardada={bl.llegadaEstimada ?? null} salidaGuardada={bl.fechaSalida ?? null}
         transito={vista.transitoDias} editable={editable} onSalida={setSalida} />

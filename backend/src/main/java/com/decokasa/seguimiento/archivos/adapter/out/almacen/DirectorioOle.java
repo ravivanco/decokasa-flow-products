@@ -18,7 +18,8 @@ import java.util.Set;
 
 /**
  * Lectura acotada del directorio de un contenedor OLE/CFB (MS-CFB): solo los nombres de los streams que cuelgan de la
- * raíz (los almacenes no cuentan: un almacén llamado {@code Workbook} no es un libro). No lee el contenido de ningún stream. Un contenedor dañado, con cadenas en bucle o fuera de los límites no
+ * raíz (los almacenes no cuentan: un almacén llamado {@code Workbook} no es un libro) y, por separado, los de sus
+ * almacenes, para detectar macros (ADR-0038). No lee el contenido de ningún stream. Un contenedor dañado, con cadenas en bucle o fuera de los límites no
  * tiene directorio legible y devuelve un conjunto vacío.
  */
 final class DirectorioOle {
@@ -27,6 +28,7 @@ final class DirectorioOle {
     private static final long MAXIMO_SECTOR = 0xFFFFFFFAL;
     private static final int SIN_ENTRADA = -1;
     private static final int ENTRADA = 128;
+    private static final int ALMACEN = 1;
     private static final int STREAM = 2;
     private static final int DIFAT_CABECERA = 109;
     /** Presupuesto del directorio: 4 MiB son decenas de miles de entradas, muy por encima de un libro real. */
@@ -37,14 +39,26 @@ final class DirectorioOle {
 
     /** Nombres (en mayúsculas, como los compara CFB) de los streams hijos de la raíz. */
     static Set<String> streamsRaiz(Path archivo) {
+        return hijosRaiz(archivo, STREAM);
+    }
+
+    /**
+     * Nombres de los almacenes hijos de la raíz (ADR-0038): las macros de Word y PowerPoint viven en almacenes
+     * ({@code Macros}, {@code _VBA_PROJECT_CUR}), que {@link #streamsRaiz} no ve.
+     */
+    static Set<String> almacenesRaiz(Path archivo) {
+        return hijosRaiz(archivo, ALMACEN);
+    }
+
+    private static Set<String> hijosRaiz(Path archivo, int tipo) {
         try (FileChannel canal = FileChannel.open(archivo, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
-            return leer(canal);
+            return leer(canal, tipo);
         } catch (IOException | RuntimeException error) {
             return Set.of();
         }
     }
 
-    private static Set<String> leer(FileChannel canal) throws IOException {
+    private static Set<String> leer(FileChannel canal, int tipo) throws IOException {
         long tamano = canal.size();
         ByteBuffer cabecera = leer(canal, 0, 512);
         int version = cabecera.getShort(0x1A) & 0xFFFF;
@@ -64,7 +78,7 @@ final class DirectorioOle {
         if (entradas.isEmpty() || tipo(entradas.get(0)) != 5) {
             return Set.of();
         }
-        return hijosDeRaiz(entradas);
+        return hijosDeRaiz(entradas, tipo);
     }
 
     /** Sectores de la FAT: los 109 de la cabecera y, si hace falta, la cadena DIFAT. */
@@ -113,8 +127,8 @@ final class DirectorioOle {
         return entradas;
     }
 
-    /** Recorre el árbol de hermanos que cuelga del hijo de la raíz (sin bajar a los almacenes); solo guarda streams. */
-    private static Set<String> hijosDeRaiz(List<ByteBuffer> entradas) {
+    /** Recorre el árbol de hermanos que cuelga del hijo de la raíz (sin bajar a los almacenes); guarda los del tipo pedido. */
+    private static Set<String> hijosDeRaiz(List<ByteBuffer> entradas, int tipoBuscado) {
         Set<String> nombres = new HashSet<>();
         Set<Integer> vistos = new HashSet<>();
         Deque<Integer> pendientes = new ArrayDeque<>();
@@ -128,7 +142,7 @@ final class DirectorioOle {
                 throw new IllegalStateException("Árbol del directorio inválido.");
             }
             ByteBuffer entrada = entradas.get(id);
-            if (tipo(entrada) == STREAM) {
+            if (tipo(entrada) == tipoBuscado) {
                 nombres.add(nombre(entrada));
             }
             pendientes.push(entrada.getInt(0x44));
